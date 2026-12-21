@@ -19,16 +19,21 @@
   <meta property="og:site_name" content="SnapStream Lite" />
   <meta property="og:title" content="SnapStream Lite — 4.1 MB Open-Source Android Video Downloader" />
   <meta property="og:description" content="Ultra-lightweight (4.1 MB), low-RAM native Kotlin Android video downloader with 1-16 parallel threads, instant share popup, and zero ads." />
+  <meta property="og:image" content="https://snapstreem.arifur.cyou/og-banner.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="SnapStream Lite — 4.1 MB Open-Source Android Video Downloader" />
   <meta name="twitter:description" content="Fast, low-RAM, ad-free open-source Android video downloader with 1-16 multi-thread downloads and native MediaMuxer." />
+  <meta name="twitter:image" content="https://snapstreem.arifur.cyou/og-banner.png" />
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "SnapStream Lite",
+    "image": "https://snapstreem.arifur.cyou/og-banner.png",
     "operatingSystem": "Android 5.0+",
     "applicationCategory": "MultimediaApplication",
     "softwareVersion": "1.0.0",
@@ -62,6 +67,27 @@
       line-height: 1.6;
     }
     a { color: var(--cyan); text-decoration: none; }
+    a:focus-visible, button:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 6px;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px;
+      background: var(--yellow); color: #111; padding: 8px 14px; font-weight: 700; border-radius: 8px;
+    }
+    .skip-link:focus { left: 16px; z-index: 100; }
+    .shots-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px;
+    }
+    .shot-card {
+      background: var(--surface); border: 1px solid var(--surface2);
+      border-radius: 18px; padding: 12px; text-align: center;
+    }
+    .shot-card img {
+      width: 100%; height: auto; border-radius: 12px; display: block;
+    }
+    .shot-card figcaption {
+      margin-top: 10px; font-size: 13px; color: var(--muted); font-weight: 600;
+    }
     .container { max-width: 1020px; margin: 0 auto; padding: 20px 20px 64px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
@@ -155,14 +181,16 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <div class="container">
     <header>
       <div class="brand">
-        <img src="/favicon.svg" alt="SnapStream Lite Logo" />
+        <img src="/favicon.svg" alt="SnapStream Lite Logo" width="32" height="32" />
         <div>SnapStream <span>Lite</span></div>
       </div>
       <nav aria-label="Main Navigation">
         <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
         <a href="#versions">Versions</a>
         <a href="#faq">FAQ</a>
         <a href="#privacy">Privacy</a>
@@ -171,7 +199,7 @@
       </nav>
     </header>
 
-    <main>
+    <main id="main-content">
       <section class="hero">
         <div class="badge" id="latest-badge">v1.0.0 • Only 4.1 MB • Android 5.0+</div>
         <h1>Fast, Lightweight &amp; Open-Source Android Video Downloader</h1>
@@ -237,6 +265,24 @@
             <h3>Browser, Status &amp; Vault</h3>
             <p>Includes an In-App Browser with media sniffer, Media3 ExoPlayer, WA Status Saver &amp; PIN Vault.</p>
           </article>
+        </div>
+      </section>
+
+      <section id="screenshots">
+        <h2 class="section-title">App Screenshots</h2>
+        <div class="shots-grid">
+          <figure class="shot-card">
+            <img src="/assets/screen_home.png" alt="SnapStream Lite Home Screen" width="360" height="640" loading="lazy" />
+            <figcaption>Home &amp; Quick Tools</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="/assets/screen_downloads.png" alt="SnapStream Lite Multi-Thread Downloads" width="360" height="640" loading="lazy" />
+            <figcaption>Multi-Thread Downloads &amp; Previews</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="/assets/screen_settings.png" alt="SnapStream Lite Thread & OTA Settings" width="360" height="640" loading="lazy" />
+            <figcaption>1–16 Thread Slider &amp; OTA Rules</figcaption>
+          </figure>
         </div>
       </section>
 

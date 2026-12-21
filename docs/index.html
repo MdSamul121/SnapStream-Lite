@@ -3,7 +3,53 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SnapStream Lite — Lightweight Open-Source Video Downloader</title>
+  <title>SnapStream Lite — Lightweight 4.1 MB Open-Source Android Video Downloader</title>
+  <meta name="description" content="Download SnapStream Lite APK (4.1 MB): a fast, low-RAM, ad-free open-source Android video & audio downloader with 1-16 multi-thread support, native MediaMuxer, and instant share popup." />
+  <meta name="keywords" content="SnapStream Lite, SnapStream APK, lightweight video downloader android, open source video downloader, multi-thread downloader android, NewPipeExtractor, 4MB video downloader" />
+  <meta name="author" content="Arifur Rahman" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="canonical" href="https://snapstreem.arifur.cyou/" />
+
+  <!-- Open Graph / Facebook / Telegram Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://snapstreem.arifur.cyou/" />
+  <meta property="og:site_name" content="SnapStream Lite" />
+  <meta property="og:title" content="SnapStream Lite — 4.1 MB Open-Source Android Video Downloader" />
+  <meta property="og:description" content="Ultra-lightweight (4.1 MB), low-RAM native Kotlin Android video downloader with 1-16 parallel threads, instant share popup, and zero ads." />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SnapStream Lite — 4.1 MB Open-Source Android Video Downloader" />
+  <meta name="twitter:description" content="Fast, low-RAM, ad-free open-source Android video downloader with 1-16 multi-thread downloads and native MediaMuxer." />
+
+  <!-- JSON-LD Structured Data for Google Rich Results -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SnapStream Lite",
+    "operatingSystem": "Android 5.0+",
+    "applicationCategory": "MultimediaApplication",
+    "softwareVersion": "1.0.0",
+    "fileSize": "4.1MB",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "url": "https://snapstreem.arifur.cyou/",
+    "downloadUrl": "https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk",
+    "author": {
+      "@type": "Person",
+      "name": "Arifur Rahman",
+      "url": "https://arifur.cyou"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "description": "Ultra-lightweight 4.1 MB native Android video and audio downloader with configurable 1-16 multi-thread downloading, native MediaMuxer, and OTA remote extractor rules."
+  }
+  </script>
+
   <style>
     :root {
       --bg: #0b0f19;
@@ -67,6 +113,12 @@
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     }
     .credits-list span { color: var(--muted); font-size: 13px; }
+    .faq details {
+      background: var(--surface); border: 1px solid var(--surface2);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+    }
+    .faq summary { font-weight: 600; cursor: pointer; font-size: 15px; }
+    .faq p { margin-top: 8px; color: var(--muted); font-size: 14px; }
     footer {
       margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--surface2);
       text-align: center; color: var(--muted); font-size: 13px;
@@ -77,87 +129,110 @@
   <div class="container">
     <header>
       <div class="brand">SnapStream <span>Lite</span></div>
-      <nav>
+      <nav aria-label="Main Navigation">
         <a href="#features">Features</a>
+        <a href="#faq">FAQ</a>
         <a href="#credits">Open Source</a>
-        <a href="https://github.com/MdSamul121/SnapStream-Lite">GitHub</a>
+        <a href="https://github.com/MdSamul121/SnapStream-Lite" rel="noopener">GitHub</a>
       </nav>
     </header>
 
-    <section class="hero">
-      <div class="badge">v1.0.0 • Only 4.1 MB • Android 5.0+</div>
-      <h1>Fast, Lightweight &amp; Open-Source Video Downloader</h1>
-      <p>
-        Built natively with Kotlin &amp; AndroidX XML Views for minimal RAM usage, instant share popups,
-        and configurable 1–16 multi-thread downloads—no bloat, no ads.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk">
-          Download APK (arm64-v8a • 4.1 MB)
-        </a>
-        <a class="btn btn-secondary" href="https://github.com/MdSamul121/SnapStream-Lite">
-          View Source on GitHub
-        </a>
-      </div>
-      <div class="sub-downloads">
-        Older 32-bit device?
-        <a href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-armeabi-v7a-release.apk">Download armeabi-v7a APK (4.1 MB)</a>
-        • <a href="https://github.com/MdSamul121/SnapStream-Lite/releases">All Releases</a>
-      </div>
-    </section>
+    <main>
+      <section class="hero">
+        <div class="badge">v1.0.0 • Only 4.1 MB • Android 5.0+</div>
+        <h1>Fast, Lightweight &amp; Open-Source Android Video Downloader</h1>
+        <p>
+          Built natively with Kotlin &amp; AndroidX XML Views for minimal RAM usage, instant share popups,
+          and configurable 1–16 multi-thread downloads—no bloat, no ads.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk">
+            Download APK (arm64-v8a • 4.1 MB)
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/MdSamul121/SnapStream-Lite" rel="noopener">
+            View Source on GitHub
+          </a>
+        </div>
+        <div class="sub-downloads">
+          Older 32-bit device?
+          <a href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-armeabi-v7a-release.apk">Download armeabi-v7a APK (4.1 MB)</a>
+          • <a href="https://github.com/MdSamul121/SnapStream-Lite/releases" rel="noopener">All Releases</a>
+        </div>
+      </section>
 
-    <h2 id="features" class="section-title">Why SnapStream Lite?</h2>
-    <div class="grid">
-      <div class="card">
-        <h3>4.1 MB Ultra-Light APK</h3>
-        <p>Pure native Kotlin &amp; XML Views with R8 shrinking—runs smoothly even on 2 GB RAM phones.</p>
-      </div>
-      <div class="card">
-        <h3>1–16 Multi-Thread Engine</h3>
-        <p>Split downloads into parallel HTTP Range chunks with Room SQLite pause/resume checkpoints.</p>
-      </div>
-      <div class="card">
-        <h3>Zero-Bloat Native Muxing</h3>
-        <p>Combines HD/4K video + audio using Android's built-in MediaExtractor &amp; MediaMuxer.</p>
-      </div>
-      <div class="card">
-        <h3>Instant Share Popup</h3>
-        <p>Share from YouTube, Facebook, or TikTok to pick quality &amp; threads right over the source app.</p>
-      </div>
-      <div class="card">
-        <h3>OTA Extractor Rules</h3>
-        <p>Updates platform extraction patterns via Cloudflare Worker without reinstalling the APK.</p>
-      </div>
-      <div class="card">
-        <h3>Browser, Status &amp; Vault</h3>
-        <p>Includes an In-App Browser with media sniffer, Media3 ExoPlayer, WA Status Saver &amp; PIN Vault.</p>
-      </div>
-    </div>
+      <section id="features">
+        <h2 class="section-title">Why SnapStream Lite?</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>4.1 MB Ultra-Light APK</h3>
+            <p>Pure native Kotlin &amp; XML Views with R8 shrinking—runs smoothly even on 2 GB RAM phones.</p>
+          </article>
+          <article class="card">
+            <h3>1–16 Multi-Thread Engine</h3>
+            <p>Split downloads into parallel HTTP Range chunks with Room SQLite pause/resume checkpoints.</p>
+          </article>
+          <article class="card">
+            <h3>Zero-Bloat Native Muxing</h3>
+            <p>Combines HD/4K video + audio using Android's built-in MediaExtractor &amp; MediaMuxer.</p>
+          </article>
+          <article class="card">
+            <h3>Instant Share Popup</h3>
+            <p>Share from YouTube, Facebook, or TikTok to pick quality &amp; threads right over the source app.</p>
+          </article>
+          <article class="card">
+            <h3>OTA Extractor Rules</h3>
+            <p>Updates platform extraction patterns via Cloudflare Worker without reinstalling the APK.</p>
+          </article>
+          <article class="card">
+            <h3>Browser, Status &amp; Vault</h3>
+            <p>Includes an In-App Browser with media sniffer, Media3 ExoPlayer, WA Status Saver &amp; PIN Vault.</p>
+          </article>
+        </div>
+      </section>
 
-    <h2 id="credits" class="section-title">Open-Source Engines &amp; Credits</h2>
-    <ul class="credits-list">
-      <li>
-        <div><strong><a href="https://github.com/TeamNewPipe/NewPipeExtractor">NewPipeExtractor</a></strong> — On-device stream extraction</div>
-        <span>GPL-3.0</span>
-      </li>
-      <li>
-        <div><strong><a href="https://square.github.io/okhttp/">OkHttp</a></strong> — HTTP/2 &amp; multi-thread Range requests</div>
-        <span>Apache-2.0</span>
-      </li>
-      <li>
-        <div><strong><a href="https://developer.android.com/media/media3">AndroidX Media3 ExoPlayer &amp; Room</a></strong> — Playback &amp; local persistence</div>
-        <span>Apache-2.0</span>
-      </li>
-      <li>
-        <div><strong><a href="https://coil-kt.github.io/coil/">Coil</a></strong> — Lightweight thumbnail loading</div>
-        <span>Apache-2.0</span>
-      </li>
-    </ul>
+      <section id="faq" class="faq">
+        <h2 class="section-title">Frequently Asked Questions</h2>
+        <details>
+          <summary>Does SnapStream Lite work on 2 GB RAM or older Android phones?</summary>
+          <p>Yes. It supports Android 5.0+ (API 21) and uses native Android XML Views instead of heavy cross-platform engines, keeping APK size at 4.1 MB and RAM usage minimal.</p>
+        </details>
+        <details>
+          <summary>How does the 1–16 Multi-Thread downloader work?</summary>
+          <p>When a server supports HTTP Range requests, SnapStream Lite splits the file into up to 16 parallel chunks and saves progress checkpoints in Room SQLite for safe pause/resume.</p>
+        </details>
+        <details>
+          <summary>Is SnapStream Lite safe and open-source?</summary>
+          <p>Yes. The entire Android source code is publicly available under the GPL-3.0 license on GitHub with zero ads or hidden trackers.</p>
+        </details>
+      </section>
+
+      <section id="credits">
+        <h2 class="section-title">Open-Source Engines &amp; Credits</h2>
+        <ul class="credits-list">
+          <li>
+            <div><strong><a href="https://github.com/TeamNewPipe/NewPipeExtractor" rel="noopener">NewPipeExtractor</a></strong> — On-device stream extraction</div>
+            <span>GPL-3.0</span>
+          </li>
+          <li>
+            <div><strong><a href="https://square.github.io/okhttp/" rel="noopener">OkHttp</a></strong> — HTTP/2 &amp; multi-thread Range requests</div>
+            <span>Apache-2.0</span>
+          </li>
+          <li>
+            <div><strong><a href="https://developer.android.com/media/media3" rel="noopener">AndroidX Media3 ExoPlayer &amp; Room</a></strong> — Playback &amp; local persistence</div>
+            <span>Apache-2.0</span>
+          </li>
+          <li>
+            <div><strong><a href="https://coil-kt.github.io/coil/" rel="noopener">Coil</a></strong> — Lightweight thumbnail loading</div>
+            <span>Apache-2.0</span>
+          </li>
+        </ul>
+      </section>
+    </main>
 
     <footer>
-      Developed by <strong>Arifur Rahman</strong> (<a href="https://arifur.cyou">arifur.cyou</a>) •
-      <a href="https://t.me/ArifurHack">Telegram Channel</a> •
-      <a href="https://github.com/MdSamul121/SnapStream-Lite/blob/main/LICENSE">GPL-3.0 License</a>
+      Developed by <strong>Arifur Rahman</strong> (<a href="https://arifur.cyou" rel="noopener">arifur.cyou</a>) •
+      <a href="https://t.me/ArifurHack" rel="noopener">Telegram Channel</a> •
+      <a href="https://github.com/MdSamul121/SnapStream-Lite/blob/main/LICENSE" rel="noopener">GPL-3.0 License</a>
       <br />
       For educational and personal use only.
     </footer>

@@ -1,0 +1,26 @@
+# SnapStream Lite
+
+> Ultra-lightweight (~4.1 MB), low-RAM, ad-free open-source Android video & audio downloader built natively with Kotlin, AndroidX XML Views, Coroutines, OkHttp, and NewPipeExtractor.
+
+- Website: https://snapstreem.arifur.cyou/
+- Mirror: https://snapstreem.pages.dev/
+- GitHub Repository: https://github.com/MdSamul121/SnapStream-Lite
+- Latest Release (v1.0.1): https://github.com/MdSamul121/SnapStream-Lite/releases/tag/v1.0.1
+- Direct APK (arm64-v8a, 4.1 MB): https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.1/app-arm64-v8a-release.apk
+- Direct APK (armeabi-v7a, 4.1 MB): https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.1/app-armeabi-v7a-release.apk
+- License: GPL-3.0
+- Developer: Arifur Rahman (https://arifur.cyou)
+
+## Key Capabilities
+- Ultra-small 4.1 MB APK size; runs smoothly on 2 GB RAM and Android 5.0+ (API 21+) devices.
+- Configurable 1 to 16 parallel HTTP Range download threads with Room SQLite pause/resume checkpoints.
+- Zero-bloat on-device HD/4K video + audio muxing using Android MediaExtractor & MediaMuxer.
+- Transparent SnapTube-style instant Share Intent popup for YouTube, Facebook, TikTok, Instagram, X, and direct MP4/M4A links.
+- OTA remote extractor rule updates via Cloudflare Worker without requiring an APK rebuild.
+- Built-in In-App Browser with media sniffer, Media3 ExoPlayer, WhatsApp Status Saver, PIN-protected Private Vault, and In-App Auto-Updater.
+
+## Open-Source Credits
+- NewPipeExtractor (TeamNewPipe, GPL-3.0)
+- OkHttp (Square, Apache-2.0)
+- AndroidX Media3 ExoPlayer & Room (Google, Apache-2.0)
+- Coil (Coil Contributors, Apache-2.0)

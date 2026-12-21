@@ -34,6 +34,11 @@ class AboutActivity : AppCompatActivity() {
         binding.btnFacebook.setOnClickListener { openUrl("https://www.facebook.com/fary.pol") }
         binding.btnDiscord.setOnClickListener { openUrl("https://discord.gg/jqFHknCmN") }
 
+        binding.btnSupportDev.setOnClickListener { openUrl("https://t.me/arifur905") }
+        binding.btnHireDev.setOnClickListener { openUrl("https://arifur.cyou") }
+        binding.btnServiceHostmybot.setOnClickListener { openUrl("https://t.me/ArifurHack/568") }
+        binding.btnServiceDevstore.setOnClickListener { openUrl("https://devonlinestore.ct.ws") }
+
         binding.btnCreditNewpipe.setOnClickListener { openUrl("https://github.com/TeamNewPipe/NewPipeExtractor") }
         binding.btnCreditOkhttp.setOnClickListener { openUrl("https://square.github.io/okhttp/") }
         binding.btnCreditMedia3.setOnClickListener { openUrl("https://developer.android.com/media/media3") }

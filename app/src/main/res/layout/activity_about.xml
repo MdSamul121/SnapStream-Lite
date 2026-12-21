@@ -117,6 +117,65 @@
                 android:textColor="@color/text_primary" />
         </LinearLayout>
 
+        <!-- Support & Developer Services (Ad-Free Monetization) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_surface_rounded"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Support &amp; Developer Services"
+                android:textColor="@color/amber_4k"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_support_dev"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="6dp"
+                android:gravity="start|center_vertical"
+                android:text="💛  Support / Donate Developer (@arifur905)"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btn_hire_dev"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:gravity="start|center_vertical"
+                android:text="💼  Hire for Custom Apps &amp; Bots (arifur.cyou)"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btn_service_hostmybot"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:gravity="start|center_vertical"
+                android:text="🚀  HostMyBot — 24/7 Bot Hosting"
+                android:textColor="@color/accent_cyan"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btn_service_devstore"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:gravity="start|center_vertical"
+                android:text="🛍️  DevStore — Code &amp; Tools Store"
+                android:textColor="@color/accent_cyan"
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- Open-Source Engines & Credits -->
         <LinearLayout
             android:layout_width="match_parent"

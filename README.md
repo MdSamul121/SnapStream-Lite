@@ -43,5 +43,8 @@ The R8-optimized APKs are generated in `app/build/outputs/apk/release/`.
 
 ---
 
-## Developer
+## Developer & Support (Ad-Free)
 - **Arifur Rahman** (`@arifur905`) — [Portfolio](https://arifur.cyou) • [Telegram Channel](https://t.me/ArifurHack) • [Telegram Group](https://t.me/ArifurHackworld)
+- **Support / Sponsor Development:** Message [@arifur905](https://t.me/arifur905) or visit [arifur.cyou](https://arifur.cyou)
+- **Custom Android Apps & Bots:** Hire for custom lightweight apps, bots, and automation via [arifur.cyou](https://arifur.cyou)
+- **Ecosystem Tools:** [HostMyBot (24/7 Bot Hosting)](https://t.me/ArifurHack/568) • [DevStore](https://devonlinestore.ct.ws)

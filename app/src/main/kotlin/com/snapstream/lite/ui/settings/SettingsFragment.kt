@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.snapstream.lite.data.prefs.PrefsManager
+import com.snapstream.lite.data.remote.AppUpdateManager
 import com.snapstream.lite.data.remote.RemoteConfigManager
 import com.snapstream.lite.databinding.FragmentSettingsBinding
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
@@ -76,6 +77,10 @@ class SettingsFragment : Fragment() {
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+
+        binding.btnCheckAppUpdate.setOnClickListener {
+            activity?.let { act -> AppUpdateManager.checkInBackground(act, manual = true) }
         }
 
         binding.btnAboutDev.setOnClickListener {

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.snapstream.lite.data.remote.AppUpdateManager
 import com.snapstream.lite.databinding.ActivityMainBinding
 import com.snapstream.lite.ui.browser.BrowserFragment
 import com.snapstream.lite.ui.downloads.DownloadsFragment
@@ -45,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         handleShareIntent(intent)
+        AppUpdateManager.checkInBackground(this, manual = false)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -53,6 +55,7 @@ class MainActivity : AppCompatActivity() {
             switchToDownloads()
         }
         handleShareIntent(intent)
+        AppUpdateManager.checkInBackground(this, manual = false)
     }
 
     private fun setupBottomNavigation() {

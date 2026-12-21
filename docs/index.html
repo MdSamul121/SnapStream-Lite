@@ -4,26 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SnapStream Lite — Lightweight 4.1 MB Open-Source Android Video Downloader</title>
-  <meta name="description" content="Download SnapStream Lite APK (4.1 MB): a fast, low-RAM, ad-free open-source Android video & audio downloader with 1-16 multi-thread support, native MediaMuxer, and instant share popup." />
+  <meta name="description" content="Download SnapStream Lite APK (4.1 MB): a fast, low-RAM, ad-free open-source Android video & audio downloader with 1-16 multi-thread support, native MediaMuxer, in-app updates, and instant share popup." />
   <meta name="keywords" content="SnapStream Lite, SnapStream APK, lightweight video downloader android, open source video downloader, multi-thread downloader android, NewPipeExtractor, 4MB video downloader" />
   <meta name="author" content="Arifur Rahman" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0b0f19" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="canonical" href="https://snapstreem.arifur.cyou/" />
 
-  <!-- Open Graph / Facebook / Telegram Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://snapstreem.arifur.cyou/" />
   <meta property="og:site_name" content="SnapStream Lite" />
   <meta property="og:title" content="SnapStream Lite — 4.1 MB Open-Source Android Video Downloader" />
   <meta property="og:description" content="Ultra-lightweight (4.1 MB), low-RAM native Kotlin Android video downloader with 1-16 parallel threads, instant share popup, and zero ads." />
 
-  <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="SnapStream Lite — 4.1 MB Open-Source Android Video Downloader" />
   <meta name="twitter:description" content="Fast, low-RAM, ad-free open-source Android video downloader with 1-16 multi-thread downloads and native MediaMuxer." />
 
-  <!-- JSON-LD Structured Data for Google Rich Results -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -36,16 +34,8 @@
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "url": "https://snapstreem.arifur.cyou/",
     "downloadUrl": "https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk",
-    "author": {
-      "@type": "Person",
-      "name": "Arifur Rahman",
-      "url": "https://arifur.cyou"
-    },
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
+    "author": { "@type": "Person", "name": "Arifur Rahman", "url": "https://arifur.cyou" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "description": "Ultra-lightweight 4.1 MB native Android video and audio downloader with configurable 1-16 multi-thread downloading, native MediaMuxer, and OTA remote extractor rules."
   }
   </script>
@@ -58,6 +48,7 @@
       --violet: #8b5cf6;
       --cyan: #38bdf8;
       --yellow: #facc15;
+      --green: #10b981;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -69,20 +60,22 @@
       line-height: 1.6;
     }
     a { color: var(--cyan); text-decoration: none; }
-    .container { max-width: 980px; margin: 0 auto; padding: 24px 20px 64px; }
+    .container { max-width: 1020px; margin: 0 auto; padding: 20px 20px 64px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 0 36px; border-bottom: 1px solid var(--surface2);
+      padding: 12px 0 28px; border-bottom: 1px solid var(--surface2); flex-wrap: wrap; gap: 12px;
     }
-    .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
+    .brand img { width: 32px; height: 32px; }
     .brand span { color: var(--cyan); }
-    nav a { margin-left: 20px; color: var(--muted); font-size: 14px; font-weight: 500; }
+    nav { display: flex; flex-wrap: wrap; gap: 18px; }
+    nav a { color: var(--muted); font-size: 14px; font-weight: 500; }
     nav a:hover { color: var(--text); }
-    .hero { text-align: center; padding: 52px 12px 40px; }
+    .hero { text-align: center; padding: 48px 12px 32px; }
     .badge {
       display: inline-block; padding: 5px 14px; border-radius: 999px;
       background: rgba(56, 189, 248, 0.14); color: var(--cyan);
-      font-size: 13px; font-weight: 600; margin-bottom: 18px;
+      font-size: 13px; font-weight: 600; margin-bottom: 16px;
     }
     h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; line-height: 1.15; margin-bottom: 16px; }
     .hero p { max-width: 640px; margin: 0 auto 28px; color: var(--muted); font-size: 17px; }
@@ -96,6 +89,23 @@
     .btn-primary { background: var(--yellow); color: #111111; }
     .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid #334155; }
     .sub-downloads { margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px; margin: 32px 0 12px;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--surface2);
+      border-radius: 14px; padding: 16px; text-align: center;
+    }
+    .stat-box strong { display: block; font-size: 22px; color: var(--cyan); }
+    .stat-box span { font-size: 12px; color: var(--muted); }
+    .platforms {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px;
+    }
+    .pill {
+      padding: 6px 14px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--surface2); font-size: 13px; color: var(--text);
+    }
     .section-title { font-size: 22px; font-weight: 700; margin: 48px 0 18px; }
     .grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;
@@ -106,6 +116,23 @@
     }
     .card h3 { font-size: 16px; margin-bottom: 8px; color: var(--text); }
     .card p { font-size: 14px; color: var(--muted); }
+    .release-card {
+      background: var(--surface); border: 1px solid var(--surface2);
+      border-radius: 14px; padding: 18px; margin-bottom: 12px;
+    }
+    .release-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tag-pill {
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.15); color: var(--green);
+    }
+    .release-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .release-links a {
+      padding: 7px 14px; border-radius: 8px; background: var(--surface2);
+      color: var(--text); font-size: 13px; font-weight: 600;
+    }
     .credits-list { list-style: none; display: grid; gap: 10px; }
     .credits-list li {
       background: var(--surface); border: 1px solid var(--surface2);
@@ -128,26 +155,31 @@
 <body>
   <div class="container">
     <header>
-      <div class="brand">SnapStream <span>Lite</span></div>
+      <div class="brand">
+        <img src="/favicon.svg" alt="SnapStream Lite Logo" />
+        <div>SnapStream <span>Lite</span></div>
+      </div>
       <nav aria-label="Main Navigation">
         <a href="#features">Features</a>
+        <a href="#versions">Versions</a>
         <a href="#faq">FAQ</a>
-        <a href="#credits">Open Source</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#credits">Credits</a>
         <a href="https://github.com/MdSamul121/SnapStream-Lite" rel="noopener">GitHub</a>
       </nav>
     </header>
 
     <main>
       <section class="hero">
-        <div class="badge">v1.0.0 • Only 4.1 MB • Android 5.0+</div>
+        <div class="badge" id="latest-badge">v1.0.0 • Only 4.1 MB • Android 5.0+</div>
         <h1>Fast, Lightweight &amp; Open-Source Android Video Downloader</h1>
         <p>
           Built natively with Kotlin &amp; AndroidX XML Views for minimal RAM usage, instant share popups,
-          and configurable 1–16 multi-thread downloads—no bloat, no ads.
+          in-app OTA updates, and configurable 1–16 multi-thread downloads—no bloat, no ads.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk">
-            Download APK (arm64-v8a • 4.1 MB)
+          <a id="btn-latest-arm64" class="btn btn-primary" href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk">
+            Download Latest APK (arm64-v8a • 4.1 MB)
           </a>
           <a class="btn btn-secondary" href="https://github.com/MdSamul121/SnapStream-Lite" rel="noopener">
             View Source on GitHub
@@ -155,8 +187,24 @@
         </div>
         <div class="sub-downloads">
           Older 32-bit device?
-          <a href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-armeabi-v7a-release.apk">Download armeabi-v7a APK (4.1 MB)</a>
-          • <a href="https://github.com/MdSamul121/SnapStream-Lite/releases" rel="noopener">All Releases</a>
+          <a id="btn-latest-arm32" href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-armeabi-v7a-release.apk">Download armeabi-v7a APK (4.1 MB)</a>
+          • <a href="#versions">Previous Versions</a>
+        </div>
+
+        <div class="stats">
+          <div class="stat-box"><strong>4.1 MB</strong><span>Release APK Size</span></div>
+          <div class="stat-box"><strong>1–16x</strong><span>Parallel Threads</span></div>
+          <div class="stat-box"><strong>0 Ads</strong><span>100% Clean &amp; Free</span></div>
+          <div class="stat-box"><strong>Android 5+</strong><span>Low-RAM Ready</span></div>
+        </div>
+
+        <div class="platforms" aria-label="Supported Platforms">
+          <span class="pill">YouTube</span>
+          <span class="pill">Facebook</span>
+          <span class="pill">TikTok (No Watermark)</span>
+          <span class="pill">Instagram</span>
+          <span class="pill">X / Twitter</span>
+          <span class="pill">Direct MP4 / M4A</span>
         </div>
       </section>
 
@@ -180,13 +228,50 @@
             <p>Share from YouTube, Facebook, or TikTok to pick quality &amp; threads right over the source app.</p>
           </article>
           <article class="card">
-            <h3>OTA Extractor Rules</h3>
-            <p>Updates platform extraction patterns via Cloudflare Worker without reinstalling the APK.</p>
+            <h3>In-App Auto Updates &amp; OTA Rules</h3>
+            <p>Automatically notifies you inside the app when a new APK releases, plus OTA extractor updates via Cloudflare.</p>
           </article>
           <article class="card">
             <h3>Browser, Status &amp; Vault</h3>
             <p>Includes an In-App Browser with media sniffer, Media3 ExoPlayer, WA Status Saver &amp; PIN Vault.</p>
           </article>
+        </div>
+      </section>
+
+      <section id="how-it-works">
+        <h2 class="section-title">How It Works</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>1. Share or Paste Link</h3>
+            <p>Tap Share in YouTube, Facebook, or TikTok and select SnapStream Lite—or paste any URL inside the app.</p>
+          </article>
+          <article class="card">
+            <h3>2. Pick Quality &amp; Threads</h3>
+            <p>Choose Audio or Video resolution and adjust parallel download threads (1–16) in the instant popup.</p>
+          </article>
+          <article class="card">
+            <h3>3. Fast Background Download</h3>
+            <p>Multi-thread chunks download in the background, merge natively, and save straight to your Gallery.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="versions">
+        <h2 class="section-title">Download Latest &amp; Previous Versions</h2>
+        <div id="releases-list">
+          <div class="release-card">
+            <div class="release-head">
+              <strong>v1.0.0 — Initial Release</strong>
+              <span class="tag-pill">Latest</span>
+            </div>
+            <p style="color: var(--muted); font-size: 14px;">
+              1–16 multi-thread downloader, native MediaMuxer, OTA Cloudflare rules, In-App Browser, WhatsApp Status Saver &amp; Private Vault.
+            </p>
+            <div class="release-links">
+              <a href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-arm64-v8a-release.apk">arm64-v8a APK (4.1 MB)</a>
+              <a href="https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.0/app-armeabi-v7a-release.apk">armeabi-v7a APK (4.1 MB)</a>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -201,9 +286,22 @@
           <p>When a server supports HTTP Range requests, SnapStream Lite splits the file into up to 16 parallel chunks and saves progress checkpoints in Room SQLite for safe pause/resume.</p>
         </details>
         <details>
-          <summary>Is SnapStream Lite safe and open-source?</summary>
-          <p>Yes. The entire Android source code is publicly available under the GPL-3.0 license on GitHub with zero ads or hidden trackers.</p>
+          <summary>How do In-App Updates work?</summary>
+          <p>Whenever a new version is published on GitHub Releases, SnapStream Lite shows an automatic update popup inside the app so you can download and install it in one tap.</p>
         </details>
+      </section>
+
+      <section id="privacy">
+        <h2 class="section-title">Privacy Policy &amp; Disclaimer</h2>
+        <div class="card">
+          <p>
+            <strong>Zero Tracking:</strong> SnapStream Lite does not collect personal data, analytics, or browsing history.
+            All downloads, database records, and Private Vault files stay strictly on your device.
+            <br /><br />
+            <strong>Disclaimer:</strong> SnapStream Lite is an open-source tool provided for educational and personal use only.
+            Users are responsible for respecting copyright laws and platform terms of service.
+          </p>
+        </div>
       </section>
 
       <section id="credits">
@@ -232,10 +330,58 @@
     <footer>
       Developed by <strong>Arifur Rahman</strong> (<a href="https://arifur.cyou" rel="noopener">arifur.cyou</a>) •
       <a href="https://t.me/ArifurHack" rel="noopener">Telegram Channel</a> •
+      <a href="https://t.me/ArifurHackworld" rel="noopener">Telegram Group</a> •
       <a href="https://github.com/MdSamul121/SnapStream-Lite/blob/main/LICENSE" rel="noopener">GPL-3.0 License</a>
-      <br />
-      For educational and personal use only.
     </footer>
   </div>
+
+  <script>
+    (async function loadGitHubReleases() {
+      try {
+        const res = await fetch('https://api.github.com/repos/MdSamul121/SnapStream-Lite/releases');
+        if (!res.ok) return;
+        const releases = await res.json();
+        if (!Array.isArray(releases) || releases.length === 0) return;
+
+        const latest = releases[0];
+        const arm64 = latest.assets.find(a => a.name.includes('arm64'));
+        const arm32 = latest.assets.find(a => a.name.includes('armeabi'));
+        if (arm64) {
+          const mb = (arm64.size / (1024 * 1024)).toFixed(1);
+          document.getElementById('latest-badge').textContent = `${latest.tag_name} • Only ${mb} MB • Android 5.0+`;
+          const btn64 = document.getElementById('btn-latest-arm64');
+          btn64.href = arm64.browser_download_url;
+          btn64.textContent = `Download Latest APK (${latest.tag_name} • ${mb} MB)`;
+        }
+        if (arm32) {
+          const btn32 = document.getElementById('btn-latest-arm32');
+          btn32.href = arm32.browser_download_url;
+        }
+
+        const container = document.getElementById('releases-list');
+        container.innerHTML = releases.map((rel, idx) => {
+          const date = (rel.published_at || '').slice(0, 10);
+          const apks = (rel.assets || []).filter(a => a.name.endsWith('.apk'));
+          const linksHtml = apks.map(a => {
+            const mb = (a.size / (1024 * 1024)).toFixed(1);
+            const label = a.name.includes('arm64') ? `arm64-v8a (${mb} MB)` :
+                          a.name.includes('armeabi') ? `armeabi-v7a (${mb} MB)` : `${a.name} (${mb} MB)`;
+            return `<a href="${a.browser_download_url}">${label}</a>`;
+          }).join('');
+          const badge = idx === 0 ? '<span class="tag-pill">Latest</span>' : `<span style="color:var(--muted);font-size:12px;">${date}</span>`;
+          return `
+            <div class="release-card">
+              <div class="release-head">
+                <strong>${rel.name || rel.tag_name}</strong>
+                ${badge}
+              </div>
+              <p style="color: var(--muted); font-size: 14px;">${(rel.body || '').replace(/</g, '&lt;')}</p>
+              <div class="release-links">${linksHtml}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>

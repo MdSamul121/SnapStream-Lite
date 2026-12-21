@@ -2,6 +2,9 @@
 
 An ultra-lightweight (~**4.1 MB** Release APK), low-RAM, native Android video & audio downloader built with **Kotlin**, **AndroidX XML Views**, **Coroutines**, **OkHttp**, and **NewPipeExtractor**.
 
+- **Website & Direct APK Download:** https://mdsamul121.github.io/SnapStream-Lite/
+- **GitHub Releases:** https://github.com/MdSamul121/SnapStream-Lite/releases
+
 > **Disclaimer:** This project is for **educational and personal use only**. Users are responsible for complying with the terms of service and copyright laws of any platform they access.
 
 ---

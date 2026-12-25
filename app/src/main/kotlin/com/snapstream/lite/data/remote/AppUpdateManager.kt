@@ -27,6 +27,10 @@ object AppUpdateManager {
 
     private const val RELEASES_API =
         "https://api.github.com/repos/MdSamul121/SnapStream-Lite/releases/latest"
+    private const val RELEASES_WEB_LATEST =
+        "https://github.com/MdSamul121/SnapStream-Lite/releases/latest"
+    private const val REPO_DOWNLOAD_BASE =
+        "https://github.com/MdSamul121/SnapStream-Lite/releases/download"
     private val updateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     data class UpdateRelease(
@@ -74,6 +78,69 @@ object AppUpdateManager {
     }
 
     private fun fetchLatestRelease(): UpdateRelease? {
+        val isArm64 = Build.SUPPORTED_ABIS.any { it.contains("arm64") }
+        val preferredSuffix = if (isArm64) "arm64-v8a" else "armeabi-v7a"
+
+        // 1. Primary: Cloudflare Worker OTA config (zero GitHub API rate limit)
+        fetchFromCloudflareWorker(isArm64)?.let { return it }
+
+        // 2. Fallback 1: GitHub web redirect /releases/latest -> /releases/tag/vX.Y.Z (no API rate limit)
+        fetchFromGitHubRedirect(preferredSuffix)?.let { return it }
+
+        // 3. Fallback 2: GitHub REST API
+        return fetchFromGitHubApi(preferredSuffix)
+    }
+
+    private fun fetchFromCloudflareWorker(isArm64: Boolean): UpdateRelease? {
+        return runCatching {
+            val client = OkHttpNewPipeDownloader.defaultClient()
+            val req = Request.Builder()
+                .url(RemoteConfigManager.WORKER_URL)
+                .header("Cache-Control", "no-cache")
+                .build()
+
+            val body = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                resp.body?.string() ?: return@runCatching null
+            }
+
+            val appUpdate = JSONObject(body).optJSONObject("appUpdate") ?: return@runCatching null
+            val tag = appUpdate.optString("tagName").trim()
+            if (tag.isBlank()) return@runCatching null
+            val notes = appUpdate.optString("notes", "Bug fixes and performance improvements.")
+            val apkUrl = if (isArm64) {
+                appUpdate.optString("arm64Url").ifBlank { appUpdate.optString("arm32Url") }
+            } else {
+                appUpdate.optString("arm32Url").ifBlank { appUpdate.optString("arm64Url") }
+            }
+            if (apkUrl.isBlank()) return@runCatching null
+            val size = appUpdate.optLong("sizeBytes", 0L)
+            UpdateRelease(tag, notes, apkUrl, size)
+        }.getOrNull()
+    }
+
+    private fun fetchFromGitHubRedirect(preferredSuffix: String): UpdateRelease? {
+        return runCatching {
+            val client = OkHttpNewPipeDownloader.defaultClient()
+            val req = Request.Builder()
+                .url(RELEASES_WEB_LATEST)
+                .head()
+                .build()
+
+            val finalUrl = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                resp.request.url.toString()
+            }
+
+            if (!finalUrl.contains("/releases/tag/")) return@runCatching null
+            val tag = finalUrl.substringAfter("/releases/tag/").substringBefore('?').trim()
+            if (tag.isBlank()) return@runCatching null
+            val apkUrl = "$REPO_DOWNLOAD_BASE/$tag/app-$preferredSuffix-release.apk"
+            UpdateRelease(tag, "Bug fixes and performance improvements.", apkUrl, 0L)
+        }.getOrNull()
+    }
+
+    private fun fetchFromGitHubApi(preferredSuffix: String): UpdateRelease? {
         return runCatching {
             val client = OkHttpNewPipeDownloader.defaultClient()
             val req = Request.Builder()
@@ -90,9 +157,6 @@ object AppUpdateManager {
             val tag = root.optString("tag_name").trim()
             val notes = root.optString("body", "Bug fixes and performance improvements.")
             val assets = root.optJSONArray("assets") ?: return@runCatching null
-
-            val isArm64 = Build.SUPPORTED_ABIS.any { it.contains("arm64") }
-            val preferredSuffix = if (isArm64) "arm64-v8a" else "armeabi-v7a"
 
             var chosenUrl: String? = null
             var chosenSize = 0L

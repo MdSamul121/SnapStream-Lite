@@ -15,6 +15,7 @@ import com.snapstream.lite.data.local.AppDatabase
 import com.snapstream.lite.data.local.DownloadStatus
 import com.snapstream.lite.data.prefs.PrefsManager
 import com.snapstream.lite.engine.downloader.MultiThreadDownloader
+import com.snapstream.lite.engine.extractor.ExtractionRouter
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,13 +77,14 @@ class DownloadForegroundService : Service() {
                 val dao = AppDatabase.getInstance(applicationContext).downloadDao()
                 val entity = dao.getById(downloadId) ?: return@withPermit
 
-                val result = downloader.downloadTask(
-                    entity = entity,
+                var currentEntity = entity
+                var result = downloader.downloadTask(
+                    entity = currentEntity,
                     bufferSizeKb = prefs.bufferSizeKb,
                     onPhase = { phase ->
                         notificationManager.notify(
                             NOTIFICATION_ID,
-                            buildNotification("${entity.title} • $phase", 100, true)
+                            buildNotification("${currentEntity.title} • $phase", 100, true)
                         )
                     }
                 ) { progress ->
@@ -92,16 +94,66 @@ class DownloadForegroundService : Service() {
                     val speedMb = String.format("%.1f MB/s", progress.speedBytesPerSec / (1024f * 1024f))
                     notificationManager.notify(
                         NOTIFICATION_ID,
-                        buildNotification("${entity.title} • $speedMb", pct, progress.totalBytes <= 0)
+                        buildNotification("${currentEntity.title} • $speedMb", pct, progress.totalBytes <= 0)
                     )
+                }
+
+                // Auto re-extract once if URL expired or CDN returned HTTP 403
+                val errMsg = result.exceptionOrNull()?.message ?: ""
+                if (result.isFailure && errMsg.contains("403") && currentEntity.sourceUrl.isNotBlank()) {
+                    notificationManager.notify(
+                        NOTIFICATION_ID,
+                        buildNotification("${currentEntity.title} • Refreshing link...", 0, true)
+                    )
+                    val refreshed = ExtractionRouter(applicationContext, OkHttpNewPipeDownloader.defaultClient())
+                        .extract(currentEntity.sourceUrl, bypassCache = true)
+                        .getOrNull()
+                    if (refreshed != null) {
+                        val isAudio = currentEntity.mimeType.startsWith("audio/")
+                        val matched = if (isAudio) {
+                            refreshed.audioOptions.firstOrNull { it.qualityLabel == currentEntity.qualityLabel }
+                                ?: refreshed.audioOptions.firstOrNull()
+                        } else {
+                            refreshed.videoOptions.firstOrNull { it.qualityLabel == currentEntity.qualityLabel }
+                                ?: refreshed.videoOptions.firstOrNull()
+                        }
+                        if (matched != null) {
+                            currentEntity = currentEntity.copy(
+                                videoUrl = matched.url,
+                                audioUrl = matched.audioUrl,
+                                status = DownloadStatus.DOWNLOADING,
+                                errorMessage = null
+                            )
+                            dao.updateDownload(currentEntity)
+                            result = downloader.downloadTask(
+                                entity = currentEntity,
+                                bufferSizeKb = prefs.bufferSizeKb,
+                                onPhase = { phase ->
+                                    notificationManager.notify(
+                                        NOTIFICATION_ID,
+                                        buildNotification("${currentEntity.title} • $phase", 100, true)
+                                    )
+                                }
+                            ) { progress ->
+                                val pct = if (progress.totalBytes > 0) {
+                                    ((progress.downloadedBytes * 100) / progress.totalBytes).toInt().coerceIn(0, 100)
+                                } else 0
+                                val speedMb = String.format("%.1f MB/s", progress.speedBytesPerSec / (1024f * 1024f))
+                                notificationManager.notify(
+                                    NOTIFICATION_ID,
+                                    buildNotification("${currentEntity.title} • $speedMb", pct, progress.totalBytes <= 0)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 result.onSuccess { file ->
                     notificationManager.notify(
                         NOTIFICATION_ID,
-                        buildNotification("${entity.title} • Saving...", 100, true)
+                        buildNotification("${currentEntity.title} • Saving...", 100, true)
                     )
-                    publishToMediaStoreIfNeeded(file, entity.mimeType)
+                    publishToMediaStoreIfNeeded(file, currentEntity.mimeType)
                     MediaScannerConnection.scanFile(
                         applicationContext,
                         arrayOf(file.absolutePath),
@@ -110,14 +162,14 @@ class DownloadForegroundService : Service() {
                     )
                     showCompletionNotification(
                         downloadId = downloadId,
-                        title = entity.title,
-                        detail = "Download complete • ${entity.qualityLabel}",
+                        title = currentEntity.title,
+                        detail = "Download complete • ${currentEntity.qualityLabel}",
                         isSuccess = true
                     )
                 }.onFailure { err ->
                     showCompletionNotification(
                         downloadId = downloadId,
-                        title = entity.title,
+                        title = currentEntity.title,
                         detail = "Download failed: ${err.message ?: "Error"}",
                         isSuccess = false
                     )

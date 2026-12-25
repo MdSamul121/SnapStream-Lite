@@ -53,7 +53,7 @@ class ExtractionRouter(
         }
     }
 
-    suspend fun extract(url: String): Result<ExtractedVideo> = withContext(Dispatchers.IO) {
+    suspend fun extract(url: String, bypassCache: Boolean = false): Result<ExtractedVideo> = withContext(Dispatchers.IO) {
         runCatching {
             if (isDirectMediaUrl(url)) {
                 return@runCatching probeDirectUrl(url)
@@ -78,7 +78,9 @@ class ExtractionRouter(
             // YouTube: LruCache -> NewPipeExtractor v0.26.5 (PO Token + n/sig support, no 403) -> Innertube fallback
             if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
                 val cleanYtUrl = cleanYouTubeUrl(url)
-                ytCache.get(cleanYtUrl)?.let { return@runCatching it }
+                if (!bypassCache) {
+                    ytCache.get(cleanYtUrl)?.let { return@runCatching it }
+                }
                 val res = runCatching { extractWithNewPipe(cleanYtUrl) }
                     .onFailure { android.util.Log.e("SnapNP", "NewPipe failed: ${it.message}", it) }
                     .getOrElse { innertubeFallback.extract(cleanYtUrl) }

@@ -278,7 +278,13 @@ class MultiThreadDownloader(
             .addHeader("Accept-Encoding", "identity")
             .build()
         httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                if (response.code == 403) {
+                    val clientTag = Regex("c=([^&]+)").find(url)?.groupValues?.get(1) ?: "unknown"
+                    android.util.Log.e("SnapDL", "403 on single stream (c=$clientTag)")
+                }
+                error("HTTP ${response.code}")
+            }
             val body = response.body ?: error("Empty body")
             val total = if (knownTotal > 0) knownTotal else body.contentLength().coerceAtLeast(0L)
             val buffer = ByteArray(bufferSizeBytes)
@@ -318,7 +324,13 @@ class MultiThreadDownloader(
             .addHeader("Accept-Encoding", "identity")
             .build()
         httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                if (response.code == 403) {
+                    val clientTag = Regex("c=([^&]+)").find(url)?.groupValues?.get(1) ?: "unknown"
+                    android.util.Log.e("SnapDL", "403 on single stream (c=$clientTag)")
+                }
+                error("HTTP ${response.code}")
+            }
             val body = response.body ?: error("Empty body")
             val buffer = ByteArray(bufferSizeBytes)
             targetFile.outputStream().use { out ->
@@ -336,6 +348,27 @@ class MultiThreadDownloader(
     private data class ProbeResult(val contentLength: Long, val supportsRange: Boolean)
 
     private fun probeUrl(url: String): ProbeResult {
+        // First try Range: bytes=0-1 GET (matching SnapStream DownloadEngine; googlevideo often rejects HEAD)
+        try {
+            val rangeReq = Request.Builder()
+                .url(url)
+                .header("User-Agent", resolveUserAgent(url))
+                .addHeader("Accept", "*/*")
+                .addHeader("Accept-Encoding", "identity")
+                .addHeader("Range", "bytes=0-1")
+                .build()
+            httpClient.newCall(rangeReq).execute().use { resp ->
+                val contentRange = resp.header("Content-Range")
+                if (contentRange != null && contentRange.contains("/")) {
+                    val total = contentRange.substringAfter("/").toLongOrNull() ?: 0L
+                    if (total > 0L) return ProbeResult(total, true)
+                }
+                val cl = resp.header("Content-Length")?.toLongOrNull() ?: 0L
+                if (cl > 2L) return ProbeResult(cl, resp.code == 206)
+            }
+        } catch (_: Exception) {
+        }
+
         val req = Request.Builder()
             .head()
             .url(url)

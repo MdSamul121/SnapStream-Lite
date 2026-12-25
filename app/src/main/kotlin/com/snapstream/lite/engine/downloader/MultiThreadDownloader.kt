@@ -102,6 +102,7 @@ class MultiThreadDownloader(
             }
             throw ce
         } catch (e: Exception) {
+            android.util.Log.e("SnapDL", "Download failed for ${entity.id}: ${e.message}", e)
             downloadDao.updateStatus(entity.id, DownloadStatus.FAILED, e.message ?: "Download failed")
             Result.failure(e)
         }
@@ -342,10 +343,13 @@ class MultiThreadDownloader(
     }
 
     private fun resolveUserAgent(url: String): String {
-        return if (url.contains("googlevideo.com", ignoreCase = true)) {
-            "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
-        } else {
-            "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        return when {
+            url.contains("c=IOS", ignoreCase = true) ->
+                "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+            url.contains("googlevideo.com", ignoreCase = true) ->
+                "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+            else ->
+                "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         }
     }
 

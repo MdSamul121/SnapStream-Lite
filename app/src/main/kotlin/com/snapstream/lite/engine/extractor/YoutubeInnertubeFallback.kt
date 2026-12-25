@@ -21,29 +21,34 @@ class YoutubeInnertubeFallback(
     fun extract(url: String): ExtractedVideo {
         val videoId = extractVideoId(url) ?: error("Invalid YouTube URL")
 
-        val clients = remoteConfig?.getConfig()?.ytClients?.map {
-            ClientProfile(it.name, it.version, it.userAgent)
-        } ?: listOf(
+        val remoteClients = remoteConfig?.getConfig()?.ytClients?.mapNotNull {
+            if (it.name == "IOS") null else ClientProfile(it.name, it.version, it.userAgent)
+        }.orEmpty()
+
+        val clients = (listOf(
             ClientProfile(
                 "ANDROID_VR",
-                "1.60.19",
-                "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+                "1.71.26",
+                "com.google.android.apps.youtube.vr.oculus/1.71.26 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+            ),
+            ClientProfile(
+                "ANDROID_VR",
+                "1.65.10",
+                "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
             )
-        )
+        ) + remoteClients).distinctBy { "${it.name}:${it.version}" }
 
         var lastError: String? = null
         for (client in clients) {
-            // Skip IOS without PO Token as googlevideo returns 403 on residential IPs
-            if (client.name == "IOS") continue
             for (useVd in listOf(false, true)) {
                 try {
                     val result = fetchFromInnertube(videoId, url, client, useVisitorData = useVd)
                     if (result.videoOptions.isNotEmpty() || result.audioOptions.isNotEmpty()) {
-                        Log.d("SnapYT", "Extracted via ${client.name} (vd=$useVd): ${result.videoOptions.size}v / ${result.audioOptions.size}a")
+                        Log.d("SnapYT", "Extracted via ${client.name}/${client.version} (vd=$useVd): ${result.videoOptions.size}v / ${result.audioOptions.size}a")
                         return result
                     }
                 } catch (e: Exception) {
-                    Log.e("SnapYT", "${client.name} (vd=$useVd) failed: ${e.message}")
+                    Log.e("SnapYT", "${client.name}/${client.version} (vd=$useVd) failed: ${e.message}")
                     lastError = e.message
                 }
             }
@@ -193,6 +198,14 @@ class YoutubeInnertubeFallback(
                     put("clientVersion", profile.version)
                     put("hl", "en")
                     put("gl", "US")
+                    if (profile.name == "ANDROID_VR") {
+                        put("userAgent", profile.userAgent)
+                        put("deviceMake", "Oculus")
+                        put("deviceModel", "Quest 3")
+                        put("androidSdkVersion", "32")
+                        put("osName", "Android")
+                        put("osVersion", "12L")
+                    }
                     if (visitorData.isNotBlank()) put("visitorData", visitorData)
                 })
             })

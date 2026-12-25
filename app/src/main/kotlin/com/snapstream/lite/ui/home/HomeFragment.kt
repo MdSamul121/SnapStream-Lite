@@ -34,7 +34,7 @@ class HomeFragment : Fragment() {
 
         val prefs = PrefsManager(requireContext())
         binding.tvEngineStatus.text =
-            "On-Device NewPipeExtractor • Native MediaMuxer • ${prefs.defaultThreads} Threads"
+            "Custom Native Extractor • Native MediaMuxer • ${prefs.defaultThreads} Threads"
 
         binding.btnPaste.setOnClickListener {
             val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

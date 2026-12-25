@@ -3,53 +3,34 @@ package com.snapstream.lite.engine.extractor
 import android.content.Context
 import android.util.LruCache
 import com.snapstream.lite.data.remote.RemoteConfigManager
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.localization.Localization
-import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * SnapTube-inspired multi-stage Extraction Router:
+ * SnapTube-inspired multi-stage Custom Extraction Router:
  * 1. Direct Media Probe (.mp4/.m4a/.mp3)
- * 2. Facebook: Fast HTTP -> WebViewStreamSniffer fallback
- * 3. YouTube: NewPipeExtractor -> Innertube (ANDROID_VR / IOS) fallback
- * 4. Any other Social/Web URL (TikTok, Instagram, X, etc.): WebViewStreamSniffer
+ * 2. TikTok: Fast No-Watermark HD + MP3 extractor -> WebViewStreamSniffer fallback
+ * 3. Facebook: Fast HTTP -> WebViewStreamSniffer fallback
+ * 4. YouTube: LruCache -> Custom Innertube (ANDROID_VR 1.71.26 / 1.65.10) -> WebViewStreamSniffer fallback
+ * 5. Any other Social/Web URL (Instagram, X, etc.): WebViewStreamSniffer
  */
 class ExtractionRouter(
     appContext: Context,
     private val httpClient: OkHttpClient = OkHttpNewPipeDownloader.defaultClient()
 ) {
 
-    @Volatile
-    private var initialized = false
     private val remoteConfig = RemoteConfigManager.getInstance(appContext.applicationContext)
     private val facebookExtractor = FacebookExtractor(httpClient, remoteConfig)
     private val tiktokExtractor = TikTokExtractor(httpClient)
     private val innertubeFallback = YoutubeInnertubeFallback(httpClient, remoteConfig)
     private val webViewSniffer = WebViewStreamSniffer(appContext.applicationContext)
     private val ytCache = LruCache<String, ExtractedVideo>(30)
-
-    private fun ensureInitialized() {
-        if (!initialized) {
-            synchronized(this) {
-                if (!initialized) {
-                    NewPipe.init(OkHttpNewPipeDownloader(httpClient), Localization.DEFAULT)
-                    initialized = true
-                }
-            }
-        }
-    }
 
     suspend fun extract(url: String): Result<ExtractedVideo> = withContext(Dispatchers.IO) {
         runCatching {
@@ -73,24 +54,17 @@ class ExtractionRouter(
                 return@runCatching enrichSizes(res)
             }
 
-            // YouTube: LruCache -> Race fast Innertube (ANDROID_VR ~400ms) vs NewPipeExtractor v0.26.5 in parallel
+            // YouTube: LruCache -> Custom Innertube (ANDROID_VR) -> WebView Sniffer fallback
             if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
                 val cleanYtUrl = cleanYouTubeUrl(url)
                 ytCache.get(cleanYtUrl)?.let { return@runCatching it }
-                val res = raceExtractors(
-                    { innertubeFallback.extract(cleanYtUrl) },
-                    {
-                        runCatching { extractWithNewPipe(cleanYtUrl) }
-                            .onFailure { android.util.Log.e("SnapNP", "NewPipe failed: ${it.message}", it) }
-                            .getOrThrow()
-                    }
-                )
+                val res = runCatching { innertubeFallback.extract(cleanYtUrl) }
+                    .getOrElse { webViewSniffer.extract(cleanYtUrl) }
                 return@runCatching enrichSizes(res).also { ytCache.put(cleanYtUrl, it) }
             }
 
-            // Other Social/Web URLs: try NewPipe first, WebView Sniffer as fallback
-            val res = runCatching { extractWithNewPipe(url) }
-                .getOrElse { webViewSniffer.extract(url) }
+            // Other Social/Web URLs: WebView Sniffer
+            val res = webViewSniffer.extract(url)
             enrichSizes(res)
         }
     }
@@ -133,122 +107,6 @@ class ExtractionRouter(
                 val sz = resolvedSizes[o.id] ?: o.contentLength
                 if (sz > 0L) o.copy(contentLength = sz) else o
             }
-        )
-    }
-
-    private suspend fun raceExtractors(
-        vararg tasks: suspend () -> ExtractedVideo
-    ): ExtractedVideo = coroutineScope {
-        val winner = CompletableDeferred<ExtractedVideo>()
-        val failures = AtomicInteger(0)
-        var lastError: Throwable? = null
-
-        val jobs = tasks.map { task ->
-            launch {
-                try {
-                    val res = task()
-                    if (res.videoOptions.isNotEmpty() || res.audioOptions.isNotEmpty()) {
-                        winner.complete(res)
-                    } else if (failures.incrementAndGet() == tasks.size) {
-                        winner.completeExceptionally(IllegalStateException("No playable streams found"))
-                    }
-                } catch (t: Throwable) {
-                    lastError = t
-                    if (failures.incrementAndGet() == tasks.size) {
-                        winner.completeExceptionally(lastError ?: t)
-                    }
-                }
-            }
-        }
-
-        try {
-            winner.await()
-        } finally {
-            jobs.forEach { it.cancel() }
-        }
-    }
-
-    private fun extractWithNewPipe(url: String): ExtractedVideo {
-        ensureInitialized()
-        val service = NewPipe.getServiceByUrl(url)
-        val info = StreamInfo.getInfo(service, url)
-
-            val bestAudio = info.audioStreams
-                .filter {
-                    it.content.isNotBlank() &&
-                        (it.format?.suffix == "m4a" || it.format?.mimeType?.contains("mp4") == true)
-                }
-                .maxByOrNull { it.averageBitrate }
-                ?: info.audioStreams.filter { it.content.isNotBlank() }.maxByOrNull { it.averageBitrate }
-
-            val videoOptions = mutableListOf<StreamOption>()
-
-            // Combined video+audio streams (no muxing needed)
-            info.videoStreams
-                .filter { !it.isVideoOnly && it.content.isNotBlank() }
-                .forEach { stream ->
-                    videoOptions.add(
-                        StreamOption(
-                            id = UUID.randomUUID().toString(),
-                            url = stream.content,
-                            qualityLabel = stream.resolution ?: "Unknown",
-                            mimeType = stream.format?.mimeType ?: "video/mp4",
-                            bitrate = stream.bitrate,
-                            requiresMuxing = false
-                        )
-                    )
-                }
-
-            // Video-only DASH streams (1080p/1440p/4K) paired with best M4A audio for NativeMediaMuxer
-            // Prefer MP4 H.264 (avc1) and avoid AV1/WebM for Android MediaMuxer compatibility
-            info.videoOnlyStreams
-                .filter {
-                    it.content.isNotBlank() &&
-                        bestAudio != null &&
-                        (it.format?.suffix == "mp4" || it.format?.mimeType?.contains("mp4") == true) &&
-                        it.codec?.contains("av01", ignoreCase = true) != true
-                }
-                .forEach { stream ->
-                    val res = stream.resolution ?: "HD"
-                    if (videoOptions.none { it.qualityLabel == res }) {
-                        videoOptions.add(
-                            StreamOption(
-                                id = UUID.randomUUID().toString(),
-                                url = stream.content,
-                                audioUrl = bestAudio?.content,
-                                qualityLabel = res,
-                                mimeType = stream.format?.mimeType ?: "video/mp4",
-                                bitrate = stream.bitrate,
-                                requiresMuxing = true
-                            )
-                        )
-                    }
-                }
-
-            val audioOptions = info.audioStreams
-                .filter { it.content.isNotBlank() }
-                .sortedByDescending { it.averageBitrate }
-                .map { audio ->
-                    StreamOption(
-                        id = UUID.randomUUID().toString(),
-                        url = audio.content,
-                        qualityLabel = "${audio.averageBitrate} kbps",
-                        mimeType = audio.format?.mimeType ?: "audio/mp4",
-                        bitrate = audio.averageBitrate,
-                        isAudioOnly = true,
-                        requiresMuxing = false
-                    )
-                }
-
-        return ExtractedVideo(
-            sourceUrl = url,
-            title = info.name ?: "Video",
-            uploader = info.uploaderName ?: "Unknown",
-            durationSeconds = info.duration,
-            thumbnailUrl = info.thumbnails.maxByOrNull { it.width }?.url,
-            platform = service.serviceInfo.name,
-            videoOptions = videoOptions.sortedByDescending { parseResolutionNumber(it.qualityLabel) },
-            audioOptions = audioOptions
         )
     }
 

@@ -7,6 +7,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -18,6 +21,7 @@ import com.snapstream.lite.engine.downloader.MultiThreadDownloader
 import com.snapstream.lite.engine.extractor.ExtractionRouter
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +40,7 @@ class DownloadForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private lateinit var taskSemaphore: Semaphore
+    private var configuredMaxConcurrent = 2
     private lateinit var downloader: MultiThreadDownloader
     private lateinit var prefs: PrefsManager
     private lateinit var notificationManager: NotificationManager
@@ -43,7 +48,8 @@ class DownloadForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = PrefsManager(this)
-        taskSemaphore = Semaphore(prefs.maxConcurrentTasks)
+        configuredMaxConcurrent = prefs.maxConcurrentTasks
+        taskSemaphore = Semaphore(configuredMaxConcurrent)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
 
@@ -56,11 +62,26 @@ class DownloadForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val action = intent?.action ?: return START_NOT_STICKY
-        val downloadId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
+        val action = intent?.action
+        val downloadId = intent?.getStringExtra(EXTRA_DOWNLOAD_ID)
+
+        if (action == ACTION_ENQUEUE) {
+            // Always enter foreground immediately to satisfy Android 12+ startForegroundService() contract
+            startForeground(NOTIFICATION_ID, buildNotification("Preparing download...", 0, true))
+            if (downloadId.isNullOrBlank()) {
+                stopForegroundIfIdle()
+                return START_NOT_STICKY
+            }
+            startDownload(downloadId)
+            return START_NOT_STICKY
+        }
+
+        if (action == null || downloadId.isNullOrBlank()) {
+            stopForegroundIfIdle()
+            return START_NOT_STICKY
+        }
 
         when (action) {
-            ACTION_ENQUEUE -> startDownload(downloadId)
             ACTION_PAUSE -> pauseDownload(downloadId)
             ACTION_CANCEL -> cancelDownload(downloadId)
         }
@@ -70,11 +91,28 @@ class DownloadForegroundService : Service() {
     private fun startDownload(downloadId: String) {
         if (activeJobs.containsKey(downloadId)) return
 
-        startForeground(NOTIFICATION_ID, buildNotification("Preparing download...", 0, true))
+        // Refresh concurrency limit if user changed it in Settings while service was idle
+        val desiredMax = prefs.maxConcurrentTasks
+        if (activeJobs.isEmpty() && desiredMax != configuredMaxConcurrent) {
+            configuredMaxConcurrent = desiredMax
+            taskSemaphore = Semaphore(configuredMaxConcurrent)
+        }
 
-        val job = serviceScope.launch {
+        val job = serviceScope.launch(start = CoroutineStart.LAZY) {
+            val dao = AppDatabase.getInstance(applicationContext).downloadDao()
+            if (prefs.wifiOnly && !isOnWifi()) {
+                dao.updateStatus(downloadId, DownloadStatus.PAUSED, "Waiting for Wi-Fi connection")
+                val entity = dao.getById(downloadId)
+                showCompletionNotification(
+                    downloadId = downloadId,
+                    title = entity?.title ?: "Download paused",
+                    detail = "Wi-Fi only mode is enabled",
+                    isSuccess = false
+                )
+                return@launch
+            }
+
             taskSemaphore.withPermit {
-                val dao = AppDatabase.getInstance(applicationContext).downloadDao()
                 val entity = dao.getById(downloadId) ?: return@withPermit
 
                 var currentEntity = entity
@@ -153,13 +191,22 @@ class DownloadForegroundService : Service() {
                         NOTIFICATION_ID,
                         buildNotification("${currentEntity.title} • Saving...", 100, true)
                     )
-                    publishToMediaStoreIfNeeded(file, currentEntity.mimeType)
-                    MediaScannerConnection.scanFile(
-                        applicationContext,
-                        arrayOf(file.absolutePath),
-                        null,
-                        null
-                    )
+                    val mediaUri = publishToMediaStoreIfNeeded(file, currentEntity.mimeType)
+                    if (mediaUri != null) {
+                        // Avoid duplicate storage on Android 10+: remove app-private copy and store MediaStore URI
+                        file.delete()
+                        val updated = dao.getById(downloadId)?.copy(filePath = mediaUri.toString())
+                        if (updated != null) {
+                            dao.updateDownload(updated)
+                        }
+                    } else {
+                        MediaScannerConnection.scanFile(
+                            applicationContext,
+                            arrayOf(file.absolutePath),
+                            null,
+                            null
+                        )
+                    }
                     showCompletionNotification(
                         downloadId = downloadId,
                         title = currentEntity.title,
@@ -180,12 +227,31 @@ class DownloadForegroundService : Service() {
         activeJobs[downloadId] = job
         job.invokeOnCompletion {
             activeJobs.remove(downloadId)
-            if (activeJobs.isEmpty()) {
-                notificationManager.cancel(NOTIFICATION_ID)
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
+            stopForegroundIfIdle()
         }
+        job.start()
+    }
+
+    private fun stopForegroundIfIdle() {
+        if (activeJobs.isEmpty()) {
+            notificationManager.cancel(NOTIFICATION_ID)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private fun isOnWifi(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }
+        @Suppress("DEPRECATION")
+        val info = cm.activeNetworkInfo ?: return false
+        @Suppress("DEPRECATION")
+        return info.isConnected && info.type == ConnectivityManager.TYPE_WIFI
     }
 
     private fun pauseDownload(downloadId: String) {
@@ -194,23 +260,32 @@ class DownloadForegroundService : Service() {
         serviceScope.launch {
             AppDatabase.getInstance(applicationContext).downloadDao()
                 .updateStatus(downloadId, DownloadStatus.PAUSED)
+            stopForegroundIfIdle()
         }
     }
 
     private fun cancelDownload(downloadId: String) {
         activeJobs[downloadId]?.cancel()
         activeJobs.remove(downloadId)
+        downloader.cleanupTempFiles(downloadId)
         serviceScope.launch {
             val dao = AppDatabase.getInstance(applicationContext).downloadDao()
             val entity = dao.getById(downloadId)
-            entity?.let { File(it.filePath).delete() }
+            entity?.let {
+                if (it.filePath.startsWith("content://")) {
+                    runCatching { contentResolver.delete(Uri.parse(it.filePath), null, null) }
+                } else {
+                    runCatching { File(it.filePath).delete() }
+                }
+            }
             dao.deleteById(downloadId)
+            stopForegroundIfIdle()
         }
     }
 
-    private fun publishToMediaStoreIfNeeded(file: File, mimeType: String) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !file.exists()) return
-        runCatching {
+    private fun publishToMediaStoreIfNeeded(file: File, mimeType: String): Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !file.exists()) return null
+        return runCatching {
             val isAudio = mimeType.startsWith("audio/")
             val collection = if (isAudio) {
                 android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -225,11 +300,12 @@ class DownloadForegroundService : Service() {
                     if (isAudio) "Music/SnapStreamLite" else "Movies/SnapStreamLite"
                 )
             }
-            val uri = contentResolver.insert(collection, values) ?: return
+            val uri = contentResolver.insert(collection, values) ?: return@runCatching null
             contentResolver.openOutputStream(uri)?.use { out ->
                 file.inputStream().use { input -> input.copyTo(out) }
-            }
-        }
+            } ?: return@runCatching null
+            uri
+        }.getOrNull()
     }
 
     private fun createNotificationChannel() {
@@ -321,7 +397,7 @@ class DownloadForegroundService : Service() {
                 action = ACTION_PAUSE
                 putExtra(EXTRA_DOWNLOAD_ID, downloadId)
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
 
         fun cancel(context: Context, downloadId: String) {
@@ -329,7 +405,7 @@ class DownloadForegroundService : Service() {
                 action = ACTION_CANCEL
                 putExtra(EXTRA_DOWNLOAD_ID, downloadId)
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
     }
 }

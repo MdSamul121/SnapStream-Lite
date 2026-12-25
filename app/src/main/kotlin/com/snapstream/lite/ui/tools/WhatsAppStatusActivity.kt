@@ -67,8 +67,12 @@ class WhatsAppStatusActivity : AppCompatActivity() {
         val savedTree = getSharedPreferences("snapstream_prefs", MODE_PRIVATE)
             .getString("wa_tree_uri", null)
         if (savedTree != null) {
-            loadFromTreeUri(Uri.parse(savedTree))
-            return
+            val loaded = runCatching { loadFromTreeUri(Uri.parse(savedTree)) }.isSuccess
+            if (loaded) return
+            getSharedPreferences("snapstream_prefs", MODE_PRIVATE)
+                .edit()
+                .remove("wa_tree_uri")
+                .apply()
         }
 
         val candidates = listOf(
@@ -107,7 +111,9 @@ class WhatsAppStatusActivity : AppCompatActivity() {
 
     private fun saveStatus(uri: Uri) {
         runCatching {
-            val isVideo = uri.toString().lowercase().contains(".mp4")
+            val resolvedMime = contentResolver.getType(uri)
+            val isVideo = resolvedMime?.startsWith("video/") == true ||
+                uri.toString().lowercase().contains(".mp4")
             val name = "WA_Status_${System.currentTimeMillis()}.${if (isVideo) "mp4" else "jpg"}"
             val mime = if (isVideo) "video/mp4" else "image/jpeg"
 
@@ -117,18 +123,20 @@ class WhatsAppStatusActivity : AppCompatActivity() {
                 } else {
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                 }
+                val relativePath = if (isVideo) "Movies/SnapStreamLite" else "Pictures/SnapStreamLite"
                 val cv = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                     put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/SnapStreamLite")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                 }
                 val outUri = contentResolver.insert(collection, cv) ?: error("Cannot save")
                 contentResolver.openOutputStream(outUri)?.use { out ->
                     contentResolver.openInputStream(uri)?.use { input -> input.copyTo(out) }
                 }
             } else {
+                val baseDir = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
                 val outDir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                    Environment.getExternalStoragePublicDirectory(baseDir),
                     "SnapStreamLite"
                 ).apply { mkdirs() }
                 contentResolver.openInputStream(uri)?.use { input ->

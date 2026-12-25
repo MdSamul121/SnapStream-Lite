@@ -85,18 +85,19 @@ class DownloadsFragment : Fragment() {
     }
 
     private fun openMediaFile(entity: DownloadEntity) {
-        val file = File(entity.filePath)
-        if (!file.exists()) {
+        val isContentUri = entity.filePath.startsWith("content://")
+        if (!isContentUri && !File(entity.filePath).exists()) {
             Toast.makeText(requireContext(), "File not found", Toast.LENGTH_SHORT).show()
             return
         }
         val intent = Intent(requireContext(), PlayerActivity::class.java).apply {
-            putExtra(PlayerActivity.EXTRA_FILE_PATH, file.absolutePath)
+            putExtra(PlayerActivity.EXTRA_FILE_PATH, entity.filePath)
         }
         startActivity(intent)
     }
 
     override fun onDestroyView() {
+        adapter.release()
         super.onDestroyView()
         _binding = null
     }

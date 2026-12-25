@@ -11,11 +11,13 @@ import com.snapstream.lite.BuildConfig
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.lang.ref.WeakReference
 
 /**
  * Checks GitHub Releases for newer app versions, shows an in-app update dialog,
@@ -25,6 +27,7 @@ object AppUpdateManager {
 
     private const val RELEASES_API =
         "https://api.github.com/repos/MdSamul121/SnapStream-Lite/releases/latest"
+    private val updateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     data class UpdateRelease(
         val tagName: String,
@@ -42,24 +45,29 @@ object AppUpdateManager {
         // Throttle automatic checks to once every 6 hours
         if (!manual && (now - lastCheck) < 6 * 60 * 60 * 1000L) return
 
-        CoroutineScope(Dispatchers.IO).launch {
+        val activityRef = WeakReference(activity)
+        updateScope.launch {
             val release = fetchLatestRelease()
             prefs.edit().putLong("last_update_check", now).apply()
 
             withContext(Dispatchers.Main) {
-                if (activity.isFinishing || activity.isDestroyed) return@withContext
+                val act = activityRef.get() ?: return@withContext
+                if (act.isFinishing || act.isDestroyed) return@withContext
                 if (release == null) {
-                    if (manual) Toast.makeText(activity, "Could not check updates", Toast.LENGTH_SHORT).show()
+                    if (manual) Toast.makeText(act, "Could not check updates", Toast.LENGTH_SHORT).show()
                     return@withContext
                 }
                 if (isNewerVersion(release.tagName, BuildConfig.VERSION_NAME)) {
-                    showUpdateDialog(activity, release)
-                } else if (manual) {
-                    Toast.makeText(
-                        activity,
-                        "You are on the latest version (${BuildConfig.VERSION_NAME})",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showUpdateDialog(act, release)
+                } else {
+                    runCatching { File(appCtx.cacheDir, "updates/snapstream_update.apk").delete() }
+                    if (manual) {
+                        Toast.makeText(
+                            act,
+                            "You are on the latest version (${BuildConfig.VERSION_NAME})",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }
@@ -129,7 +137,8 @@ object AppUpdateManager {
         Toast.makeText(activity, "Downloading update...", Toast.LENGTH_SHORT).show()
         val appCtx = activity.applicationContext
 
-        CoroutineScope(Dispatchers.IO).launch {
+        val activityRef = WeakReference(activity)
+        updateScope.launch {
             val result = runCatching {
                 val dir = File(appCtx.cacheDir, "updates").apply { mkdirs() }
                 val outFile = File(dir, "snapstream_update.apk")
@@ -146,7 +155,8 @@ object AppUpdateManager {
 
             withContext(Dispatchers.Main) {
                 result.onSuccess { apkFile ->
-                    if (activity.isFinishing || activity.isDestroyed) return@onSuccess
+                    val act = activityRef.get() ?: return@onSuccess
+                    if (act.isFinishing || act.isDestroyed) return@onSuccess
                     val uri = FileProvider.getUriForFile(
                         appCtx,
                         "${BuildConfig.APPLICATION_ID}.fileprovider",
@@ -156,7 +166,7 @@ object AppUpdateManager {
                         setDataAndType(uri, "application/vnd.android.package-archive")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    activity.startActivity(intent)
+                    act.startActivity(intent)
                 }.onFailure { err ->
                     Toast.makeText(appCtx, "Update failed: ${err.message}", Toast.LENGTH_LONG).show()
                 }

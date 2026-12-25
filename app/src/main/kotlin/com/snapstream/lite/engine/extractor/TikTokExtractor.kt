@@ -1,5 +1,6 @@
 package com.snapstream.lite.engine.extractor
 
+import com.snapstream.lite.data.remote.RemoteConfigManager
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -10,22 +11,27 @@ import java.util.UUID
  * Fast on-device TikTok extractor supporting tiktok.com, vm.tiktok.com, and vt.tiktok.com.
  * Extracts No-Watermark HD MP4, Standard MP4, and Original MP3 audio with exact file sizes.
  */
-class TikTokExtractor(private val httpClient: OkHttpClient) {
+class TikTokExtractor(
+    private val httpClient: OkHttpClient,
+    private val remoteConfig: RemoteConfigManager? = null
+) {
 
     fun extract(rawUrl: String): ExtractedVideo {
+        val cfg = remoteConfig?.getConfig()
+        val apiUrl = cfg?.tiktokApiUrl ?: "https://www.tikwm.com/api/"
+        val userAgent = cfg?.tiktokUserAgent
+            ?: "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
         val body = FormBody.Builder()
             .add("url", rawUrl.trim())
             .add("hd", "1")
             .build()
 
         val req = Request.Builder()
-            .url("https://www.tikwm.com/api/")
+            .url(apiUrl)
             .post(body)
             .header("Accept", "application/json")
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-            )
+            .header("User-Agent", userAgent)
             .build()
 
         val jsonStr = httpClient.newCall(req).execute().use { resp ->

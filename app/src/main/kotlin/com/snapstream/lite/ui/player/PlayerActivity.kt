@@ -27,15 +27,20 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
 
-        val file = File(filePath)
-        if (!file.exists()) {
-            finish()
-            return
+        val mediaUri = if (filePath.startsWith("content://")) {
+            Uri.parse(filePath)
+        } else {
+            val file = File(filePath)
+            if (!file.exists()) {
+                finish()
+                return
+            }
+            Uri.fromFile(file)
         }
 
         player = ExoPlayer.Builder(this).build().also { exo ->
             binding.playerView.player = exo
-            exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+            exo.setMediaItem(MediaItem.fromUri(mediaUri))
             exo.prepare()
             exo.playWhenReady = true
         }

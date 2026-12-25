@@ -15,7 +15,7 @@ import java.nio.ByteBuffer
  */
 object NativeMediaMuxer {
 
-    private const val BUFFER_SIZE = 512 * 1024 // 512 KB reusable buffer
+    private const val MIN_BUFFER_SIZE = 1024 * 1024 // 1 MB minimum reusable buffer
 
     suspend fun mux(
         videoFile: File,
@@ -47,15 +47,29 @@ object NativeMediaMuxer {
 
                 muxer.start()
 
-                val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
+                val videoMax = if (videoFormat.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    videoFormat.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+                } else 0
+                val audioMax = if (audioFormat.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    audioFormat.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+                } else 0
+                val bufferSize = maxOf(MIN_BUFFER_SIZE, videoMax, audioMax)
+
+                val buffer = ByteBuffer.allocateDirect(bufferSize)
                 val bufferInfo = MediaCodec.BufferInfo()
 
-                copyTrackSamples(videoExtractor, muxer, muxerVideoTrack, buffer, bufferInfo)
-                copyTrackSamples(audioExtractor, muxer, muxerAudioTrack, buffer, bufferInfo)
+                val videoSamples = copyTrackSamples(videoExtractor, muxer, muxerVideoTrack, buffer, bufferInfo)
+                val audioSamples = copyTrackSamples(audioExtractor, muxer, muxerAudioTrack, buffer, bufferInfo)
+                if (videoSamples == 0 || audioSamples == 0) {
+                    error("Muxing produced empty track (video=$videoSamples, audio=$audioSamples)")
+                }
 
+                muxer.stop()
                 outputFile
+            } catch (t: Throwable) {
+                runCatching { if (outputFile.exists()) outputFile.delete() }
+                throw t
             } finally {
-                runCatching { muxer?.stop() }
                 runCatching { muxer?.release() }
                 runCatching { videoExtractor.release() }
                 runCatching { audioExtractor.release() }
@@ -81,8 +95,10 @@ object NativeMediaMuxer {
         muxerTrackIndex: Int,
         buffer: ByteBuffer,
         bufferInfo: MediaCodec.BufferInfo
-    ) {
+    ): Int {
+        var sampleCount = 0
         while (true) {
+            buffer.clear()
             bufferInfo.offset = 0
             bufferInfo.size = extractor.readSampleData(buffer, 0)
             if (bufferInfo.size < 0) {
@@ -90,9 +106,15 @@ object NativeMediaMuxer {
                 break
             }
             bufferInfo.presentationTimeUs = extractor.sampleTime
-            bufferInfo.flags = extractor.sampleFlags
+            bufferInfo.flags = if ((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                MediaCodec.BUFFER_FLAG_KEY_FRAME
+            } else {
+                0
+            }
             muxer.writeSampleData(muxerTrackIndex, buffer, bufferInfo)
+            sampleCount++
             extractor.advance()
         }
+        return sampleCount
     }
 }

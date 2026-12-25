@@ -28,7 +28,12 @@ class OkHttpNewPipeDownloader(
         val headers = request.headers()
         val dataToSend = request.dataToSend()
 
-        val requestBody = dataToSend?.toRequestBody(null)
+        val requestBody = when {
+            dataToSend != null -> dataToSend.toRequestBody(null)
+            httpMethod.equals("POST", ignoreCase = true) || httpMethod.equals("PUT", ignoreCase = true) ->
+                ByteArray(0).toRequestBody(null)
+            else -> null
+        }
 
         val builder = okhttp3.Request.Builder()
             .method(httpMethod, requestBody)
@@ -62,7 +67,7 @@ class OkHttpNewPipeDownloader(
 
     companion object {
         private const val USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
         private val cookieStore = ConcurrentHashMap<String, MutableList<Cookie>>()
 

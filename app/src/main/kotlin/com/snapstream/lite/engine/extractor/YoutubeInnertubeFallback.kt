@@ -21,11 +21,11 @@ class YoutubeInnertubeFallback(
     fun extract(url: String): ExtractedVideo {
         val videoId = extractVideoId(url) ?: error("Invalid YouTube URL")
 
-        val remoteClients = remoteConfig?.getConfig()?.ytClients?.mapNotNull {
-            if (it.name == "IOS") null else ClientProfile(it.name, it.version, it.userAgent)
+        val remoteClients = remoteConfig?.getConfig()?.ytClients?.map {
+            ClientProfile(it.name, it.version, it.userAgent)
         }.orEmpty()
 
-        val clients = (listOf(
+        val clients = (remoteClients + listOf(
             ClientProfile(
                 "ANDROID_VR",
                 "1.71.26",
@@ -36,7 +36,7 @@ class YoutubeInnertubeFallback(
                 "1.65.10",
                 "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
             )
-        ) + remoteClients).distinctBy { "${it.name}:${it.version}" }
+        )).distinctBy { "${it.name}:${it.version}" }
 
         var lastError: String? = null
         for (client in clients) {
@@ -52,6 +52,12 @@ class YoutubeInnertubeFallback(
                     lastError = e.message
                 }
             }
+        }
+
+        // Final fallback: public Piped API instances
+        fetchFromPiped(videoId, url)?.let {
+            Log.d("SnapYT", "Extracted via Piped fallback: ${it.videoOptions.size}v / ${it.audioOptions.size}a")
+            return it
         }
 
         error(lastError ?: "YouTube extraction failed")
@@ -205,6 +211,12 @@ class YoutubeInnertubeFallback(
                         put("androidSdkVersion", "32")
                         put("osName", "Android")
                         put("osVersion", "12L")
+                    } else if (profile.name == "IOS") {
+                        put("userAgent", profile.userAgent)
+                        put("deviceMake", "Apple")
+                        put("deviceModel", "iPhone16,2")
+                        put("osName", "iPhone")
+                        put("osVersion", "18.3.2.22D82")
                     }
                     if (visitorData.isNotBlank()) put("visitorData", visitorData)
                 })

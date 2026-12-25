@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
         setupBottomNavigation()
 
         if (savedInstanceState == null) {
-            switchFragment(HomeFragment())
+            switchToTab(R.id.nav_home)
         }
 
         if (intent?.getBooleanExtra("open_downloads", false) == true) {
@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         if (intent.getBooleanExtra("open_downloads", false)) {
             switchToDownloads()
         }
@@ -60,13 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupBottomNavigation() {
         binding.bottomNav.setOnItemSelectedListener { item ->
-            val fragment: Fragment = when (item.itemId) {
-                R.id.nav_browser -> BrowserFragment()
-                R.id.nav_downloads -> DownloadsFragment()
-                R.id.nav_settings -> SettingsFragment()
-                else -> HomeFragment()
-            }
-            switchFragment(fragment)
+            switchToTab(item.itemId)
             true
         }
     }
@@ -75,10 +70,30 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.selectedItemId = R.id.nav_downloads
     }
 
-    private fun switchFragment(fragment: Fragment) {
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.fragment_container, fragment)
-            .commit()
+    private fun switchToTab(itemId: Int) {
+        val tag = "tab_$itemId"
+        val fm = supportFragmentManager
+        val tx = fm.beginTransaction()
+
+        fm.fragments.forEach { existing ->
+            if (existing.tag?.startsWith("tab_") == true && existing.tag != tag && !existing.isHidden) {
+                tx.hide(existing)
+            }
+        }
+
+        val target = fm.findFragmentByTag(tag)
+        if (target != null) {
+            tx.show(target)
+        } else {
+            val fragment: Fragment = when (itemId) {
+                R.id.nav_browser -> BrowserFragment()
+                R.id.nav_downloads -> DownloadsFragment()
+                R.id.nav_settings -> SettingsFragment()
+                else -> HomeFragment()
+            }
+            tx.add(R.id.fragment_container, fragment, tag)
+        }
+        tx.commit()
     }
 
     private fun requestNotificationPermissionIfNeeded() {

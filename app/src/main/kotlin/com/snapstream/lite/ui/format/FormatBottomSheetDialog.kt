@@ -211,7 +211,12 @@ class FormatBottomSheetDialog : BottomSheetDialogFragment() {
         val outDir = appCtx.getExternalFilesDir(
             if (option.isAudioOnly) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES
         ) ?: appCtx.filesDir
-        val outFile = File(outDir, "${safeName}_${option.qualityLabel}_${downloadId.take(6)}.$ext")
+        val safeQuality = option.qualityLabel
+            .replace(Regex("""[^\p{L}\p{N}._-]"""), "_")
+            .trim('_')
+            .take(20)
+            .ifBlank { "stream" }
+        val outFile = File(outDir, "${safeName}_${safeQuality}_${downloadId.take(6)}.$ext")
 
         val entity = DownloadEntity(
             id = downloadId,

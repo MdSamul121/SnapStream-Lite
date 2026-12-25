@@ -8,25 +8,33 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.snapstream.lite.data.remote.RemoteConfigManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * SnapTube-inspired headless Background WebView Extractor.
  * Executes real page JavaScript (for Facebook, Instagram, TikTok, etc.) and captures
  * video streams via both network interception (shouldInterceptRequest) and DOM/JS hooks.
  */
-class WebViewStreamSniffer(private val appContext: Context) {
+class WebViewStreamSniffer(
+    private val appContext: Context,
+    private val remoteConfig: RemoteConfigManager? = null
+) {
 
     @SuppressLint("SetJavaScriptEnabled")
     suspend fun extract(url: String, timeoutMs: Long = 16_000L): ExtractedVideo = withContext(Dispatchers.Main) {
         val resultDeferred = CompletableDeferred<ExtractedVideo>()
         val webView = WebView(appContext)
-        val capturedUrls = LinkedHashSet<String>()
-        var pageTitle = "Web Video"
+        val capturedUrls = Collections.synchronizedSet(LinkedHashSet<String>())
+        val pageTitle = AtomicReference("Web Video")
+        val cfg = remoteConfig?.getConfig()
+        val snifferJs = cfg?.webViewSnifferJs ?: SNIFFER_JS
 
         fun tryComplete(videoUrl: String, title: String) {
             if (resultDeferred.isCompleted) return
@@ -59,16 +67,16 @@ class WebViewStreamSniffer(private val appContext: Context) {
                 domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                userAgentString =
-                    "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                userAgentString = cfg?.webViewUserAgent
+                    ?: "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
             }
 
             webView.addJavascriptInterface(object {
                 @JavascriptInterface
                 fun onVideoFound(videoUrl: String, title: String) {
-                    if (title.isNotBlank()) pageTitle = title
+                    if (title.isNotBlank()) pageTitle.set(title)
                     if (isMediaStreamUrl(videoUrl)) {
-                        tryComplete(videoUrl, pageTitle)
+                        tryComplete(videoUrl, pageTitle.get())
                     }
                 }
             }, "SnapSniffer")
@@ -80,14 +88,14 @@ class WebViewStreamSniffer(private val appContext: Context) {
                 ): WebResourceResponse? {
                     val reqUrl = request?.url?.toString() ?: return null
                     if (isDirectVideoNetworkUrl(reqUrl) && capturedUrls.add(reqUrl)) {
-                        tryComplete(reqUrl, pageTitle)
+                        tryComplete(reqUrl, pageTitle.get())
                     }
                     return null
                 }
 
                 override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                     super.onPageFinished(view, finishedUrl)
-                    view?.evaluateJavascript(SNIFFER_JS, null)
+                    view?.evaluateJavascript(snifferJs, null)
                 }
             }
 

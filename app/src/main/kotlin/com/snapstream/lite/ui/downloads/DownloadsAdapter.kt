@@ -1,7 +1,9 @@
 package com.snapstream.lite.ui.downloads
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +19,7 @@ import com.snapstream.lite.databinding.ItemDownloadBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -38,6 +41,10 @@ class DownloadsAdapter(
 
     private val thumbScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    fun release() {
+        thumbScope.cancel()
+    }
+
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
         with(holder.binding) {
@@ -55,8 +62,9 @@ class DownloadsAdapter(
                 if (cached != null) {
                     ivThumb.setImageBitmap(cached)
                 } else {
+                    val appContext = holder.itemView.context.applicationContext
                     thumbScope.launch {
-                        val bmp = loadLocalVideoFrame(item.filePath)
+                        val bmp = loadLocalVideoFrame(appContext, item.filePath)
                         if (bmp != null) {
                             localThumbCache.put(cacheKey, bmp)
                             if (ivThumb.tag == item.id) {
@@ -104,13 +112,17 @@ class DownloadsAdapter(
         }
     }
 
-    private suspend fun loadLocalVideoFrame(path: String): Bitmap? = withContext(Dispatchers.IO) {
+    private suspend fun loadLocalVideoFrame(context: Context, path: String): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
-            val file = File(path)
-            if (!file.exists()) return@runCatching null
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(file.absolutePath)
+                if (path.startsWith("content://")) {
+                    retriever.setDataSource(context, Uri.parse(path))
+                } else {
+                    val file = File(path)
+                    if (!file.exists()) return@runCatching null
+                    retriever.setDataSource(file.absolutePath)
+                }
                 retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             } finally {
                 runCatching { retriever.release() }

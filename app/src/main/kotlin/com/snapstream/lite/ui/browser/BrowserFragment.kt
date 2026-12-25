@@ -81,7 +81,10 @@ class BrowserFragment : Fragment() {
             ): WebResourceResponse? {
                 val reqUrl = request?.url?.toString() ?: return null
                 val lower = reqUrl.lowercase()
-                if ((lower.contains(".mp4") || lower.contains("fbcdn.net")) &&
+                val isCdnVideo = (lower.contains("fbcdn.net") || lower.contains("tiktokcdn") || lower.contains("cdninstagram")) &&
+                    (lower.contains(".mp4") || lower.contains("mime_type=video"))
+                val isMp4 = lower.substringBefore('?').endsWith(".mp4")
+                if ((isCdnVideo || isMp4) &&
                     !lower.contains("bytestart=") &&
                     reqUrl.startsWith("http")
                 ) {
@@ -95,10 +98,31 @@ class BrowserFragment : Fragment() {
                 return null
             }
 
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                val b = _binding ?: return
+                if (!url.isNullOrBlank()) {
+                    b.etBrowserUrl.setText(url)
+                    if (isSupportedVideoPage(url)) {
+                        detectedMediaUrl = url
+                        b.fabDownload.visibility = View.VISIBLE
+                    } else {
+                        detectedMediaUrl = null
+                        b.fabDownload.visibility = View.GONE
+                    }
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 val b = _binding ?: return
-                url?.let { b.etBrowserUrl.setText(it) }
+                url?.let {
+                    b.etBrowserUrl.setText(it)
+                    if (isSupportedVideoPage(it)) {
+                        detectedMediaUrl = it
+                        b.fabDownload.visibility = View.VISIBLE
+                    }
+                }
                 view?.evaluateJavascript(remote.webViewSnifferJs, null)
             }
         }
@@ -125,6 +149,17 @@ class BrowserFragment : Fragment() {
         }
 
         binding.webView.loadUrl("https://m.youtube.com")
+    }
+
+    private fun isSupportedVideoPage(url: String): Boolean {
+        val lower = url.lowercase()
+        return lower.contains("youtube.com/watch") ||
+            lower.contains("youtube.com/shorts/") ||
+            lower.contains("youtu.be/") ||
+            lower.contains("tiktok.com/") && lower.contains("/video/") ||
+            lower.contains("facebook.com/watch") ||
+            lower.contains("facebook.com/reel") ||
+            lower.contains("fb.watch/")
     }
 
     private fun loadInputUrl(raw: String) {

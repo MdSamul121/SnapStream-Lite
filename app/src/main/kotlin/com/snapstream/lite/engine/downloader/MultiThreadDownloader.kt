@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -65,25 +67,33 @@ class MultiThreadDownloader(
                 val tempVideo = File(cacheDir, "${entity.id}_video.mp4")
                 val tempAudio = File(cacheDir, "${entity.id}_audio.m4a")
 
-                downloadFileMultiThread(
-                    downloadId = entity.id,
-                    url = entity.videoUrl,
-                    targetFile = tempVideo,
-                    requestedThreads = entity.threadCount.coerceIn(1, 16),
-                    bufferSizeBytes = bufferSizeKb * 1024,
-                    onProgress = onProgress
-                )
+                try {
+                    downloadFileMultiThread(
+                        downloadId = entity.id,
+                        url = entity.videoUrl,
+                        targetFile = tempVideo,
+                        requestedThreads = entity.threadCount.coerceIn(1, 16),
+                        bufferSizeBytes = bufferSizeKb * 1024,
+                        onProgress = onProgress
+                    )
 
-                // Audio stream is small; download with status update
-                onPhase("Downloading audio...")
-                downloadSingleStream(entity.audioUrl, tempAudio, bufferSizeKb * 1024)
+                    // Audio stream is small; download with status update
+                    onPhase("Downloading audio...")
+                    downloadSingleStream(entity.audioUrl, tempAudio, bufferSizeKb * 1024)
 
-                downloadDao.updateStatus(entity.id, DownloadStatus.MUXING)
-                onPhase("Merging video & audio...")
-                NativeMediaMuxer.mux(tempVideo, tempAudio, finalFile).getOrThrow()
+                    downloadDao.updateStatus(entity.id, DownloadStatus.MUXING)
+                    onPhase("Merging video & audio...")
+                    NativeMediaMuxer.mux(tempVideo, tempAudio, finalFile).getOrThrow()
 
-                tempVideo.delete()
-                tempAudio.delete()
+                    tempVideo.delete()
+                    tempAudio.delete()
+                } catch (e: Exception) {
+                    if (e !is CancellationException) {
+                        tempVideo.delete()
+                        tempAudio.delete()
+                    }
+                    throw e
+                }
             }
 
             val completedAt = System.currentTimeMillis()
@@ -131,9 +141,14 @@ class MultiThreadDownloader(
             return
         }
 
-        // Load existing chunks for resume or create new ones
+        // Load existing chunks for resume or create new ones (only reuse if targetFile still exists with matching size)
         var chunks = downloadDao.getChunks(downloadId)
-        if (chunks.isEmpty() || chunks.size != requestedThreads) {
+        val canResumeExisting = chunks.isNotEmpty() &&
+            chunks.size == requestedThreads &&
+            targetFile.exists() &&
+            targetFile.length() == totalBytes &&
+            chunks.lastOrNull()?.endByte == totalBytes - 1
+        if (!canResumeExisting) {
             downloadDao.deleteChunks(downloadId)
             val chunkSize = totalBytes / requestedThreads
             chunks = (0 until requestedThreads).map { index ->
@@ -225,8 +240,9 @@ class MultiThreadDownloader(
             .build()
 
         httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful && response.code != 206) {
-                error("HTTP ${response.code} on chunk ${chunk.chunkIndex}")
+            val validFullRange = response.code == 200 && cursor == 0L && chunk.endByte == totalBytes - 1
+            if (response.code != 206 && !validFullRange) {
+                error("HTTP ${response.code} on chunk ${chunk.chunkIndex} (expected 206)")
             }
             val body = response.body ?: error("Empty response body")
             val buffer = ByteArray(bufferSizeBytes)
@@ -236,6 +252,7 @@ class MultiThreadDownloader(
                 raf.seek(cursor)
                 body.byteStream().use { input ->
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read == -1) break
 
@@ -298,6 +315,7 @@ class MultiThreadDownloader(
             targetFile.outputStream().use { out ->
                 body.byteStream().use { input ->
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read == -1) break
                         out.write(buffer, 0, read)
@@ -319,7 +337,7 @@ class MultiThreadDownloader(
         }
     }
 
-    private fun downloadSingleStream(url: String, targetFile: File, bufferSizeBytes: Int) {
+    private suspend fun downloadSingleStream(url: String, targetFile: File, bufferSizeBytes: Int) {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", resolveUserAgent(url))
@@ -339,6 +357,7 @@ class MultiThreadDownloader(
             targetFile.outputStream().use { out ->
                 body.byteStream().use { input ->
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read == -1) break
                         out.write(buffer, 0, read)
@@ -346,6 +365,11 @@ class MultiThreadDownloader(
                 }
             }
         }
+    }
+
+    fun cleanupTempFiles(downloadId: String) {
+        runCatching { File(cacheDir, "${downloadId}_video.mp4").delete() }
+        runCatching { File(cacheDir, "${downloadId}_audio.m4a").delete() }
     }
 
     private data class ProbeResult(val contentLength: Long, val supportsRange: Boolean)
@@ -396,8 +420,10 @@ class MultiThreadDownloader(
                 "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
             url.contains("c=ANDROID_VR", ignoreCase = true) ->
                 "com.google.android.apps.youtube.vr.oculus/1.71.26 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+            url.contains("c=VISIONOS", ignoreCase = true) ->
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Safari/605.1.15"
             url.contains("googlevideo.com", ignoreCase = true) ->
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
             else ->
                 "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         }

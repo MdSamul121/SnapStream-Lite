@@ -1,6 +1,7 @@
 package com.snapstream.lite.ui.tools
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -11,12 +12,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.snapstream.lite.data.local.AppDatabase
-import com.snapstream.lite.data.local.DownloadStatus
 import com.snapstream.lite.databinding.ActivityVaultBinding
 import com.snapstream.lite.ui.player.PlayerActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * Lightweight PIN-protected Private Vault.
@@ -38,9 +41,11 @@ class VaultActivity : AppCompatActivity() {
         }
 
         val prefs = getSharedPreferences("snapstream_prefs", MODE_PRIVATE)
-        val savedPin = prefs.getString("vault_pin", null)
-        binding.tvPinPrompt.text = if (savedPin == null) "Set a 4-digit Vault PIN" else "Enter 4-digit Vault PIN"
-        binding.btnUnlock.text = if (savedPin == null) "Create PIN & Open" else "Unlock Vault"
+        val savedPinHash = prefs.getString("vault_pin_hash", null)
+        val legacyPlainPin = prefs.getString("vault_pin", null)
+        val hasPin = savedPinHash != null || legacyPlainPin != null
+        binding.tvPinPrompt.text = if (!hasPin) "Set a 4-digit Vault PIN" else "Enter 4-digit Vault PIN"
+        binding.btnUnlock.text = if (!hasPin) "Create PIN & Open" else "Unlock Vault"
 
         binding.btnUnlock.setOnClickListener {
             val entered = binding.etPin.text?.toString()?.trim() ?: ""
@@ -48,10 +53,14 @@ class VaultActivity : AppCompatActivity() {
                 Toast.makeText(this, "Enter 4 digits", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            if (savedPin == null) {
-                prefs.edit().putString("vault_pin", entered).apply()
+            val enteredHash = hashPin(entered)
+            if (!hasPin) {
+                prefs.edit().putString("vault_pin_hash", enteredHash).remove("vault_pin").apply()
                 unlockVault()
-            } else if (entered == savedPin) {
+            } else if (enteredHash == savedPinHash || (legacyPlainPin != null && entered == legacyPlainPin)) {
+                if (legacyPlainPin != null) {
+                    prefs.edit().putString("vault_pin_hash", enteredHash).remove("vault_pin").apply()
+                }
                 unlockVault()
             } else {
                 Toast.makeText(this, "Wrong PIN", Toast.LENGTH_SHORT).show()
@@ -84,20 +93,47 @@ class VaultActivity : AppCompatActivity() {
         }
     }
 
+    private fun hashPin(pin: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest("snapstream_vault:$pin".toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
     private fun hideLatestDownload() {
         lifecycleScope.launch {
-            val dao = AppDatabase.getInstance(applicationContext).downloadDao()
-            val completed = dao.observeCompleted().first()
-            val latest = completed.firstOrNull { File(it.filePath).exists() }
-            if (latest == null) {
+            val moved = withContext(Dispatchers.IO) {
+                val dao = AppDatabase.getInstance(applicationContext).downloadDao()
+                val completed = dao.observeCompleted().first()
+                val latest = completed.firstOrNull { item ->
+                    item.filePath.startsWith("content://") || File(item.filePath).exists()
+                } ?: return@withContext false
+
+                if (latest.filePath.startsWith("content://")) {
+                    val uri = Uri.parse(latest.filePath)
+                    val ext = if (latest.mimeType.startsWith("audio/")) "m4a" else "mp4"
+                    val safeName = latest.title
+                        .replace(Regex("""[^\p{L}\p{N}._-]"""), "_")
+                        .trim('_')
+                        .take(40)
+                        .ifBlank { "vault_media" }
+                    val dst = File(vaultDir, "${safeName}_${latest.id.take(6)}.$ext")
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        dst.outputStream().use { out -> input.copyTo(out) }
+                    } ?: return@withContext false
+                    runCatching { contentResolver.delete(uri, null, null) }
+                } else {
+                    val src = File(latest.filePath)
+                    val dst = File(vaultDir, src.name)
+                    src.copyTo(dst, overwrite = true)
+                    src.delete()
+                }
+                dao.deleteById(latest.id)
+                true
+            }
+
+            if (!moved) {
                 Toast.makeText(this@VaultActivity, "No downloaded files found", Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            val src = File(latest.filePath)
-            val dst = File(vaultDir, src.name)
-            src.copyTo(dst, overwrite = true)
-            src.delete()
-            dao.deleteById(latest.id)
             refreshVaultList()
             Toast.makeText(this@VaultActivity, "Moved to Private Vault", Toast.LENGTH_SHORT).show()
         }

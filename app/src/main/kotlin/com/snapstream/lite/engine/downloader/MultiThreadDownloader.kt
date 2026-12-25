@@ -203,6 +203,7 @@ class MultiThreadDownloader(
 
         val request = Request.Builder()
             .url(url)
+            .header("User-Agent", resolveUserAgent(url))
             .addHeader("Range", "bytes=$cursor-${chunk.endByte}")
             .build()
 
@@ -256,7 +257,10 @@ class MultiThreadDownloader(
         bufferSizeBytes: Int,
         onProgress: (ProgressUpdate) -> Unit
     ) {
-        val request = Request.Builder().url(url).build()
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", resolveUserAgent(url))
+            .build()
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
             val body = response.body ?: error("Empty body")
@@ -291,7 +295,10 @@ class MultiThreadDownloader(
     }
 
     private fun downloadSingleStream(url: String, targetFile: File, bufferSizeBytes: Int) {
-        val request = Request.Builder().url(url).build()
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", resolveUserAgent(url))
+            .build()
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
             val body = response.body ?: error("Empty body")
@@ -311,7 +318,11 @@ class MultiThreadDownloader(
     private data class ProbeResult(val contentLength: Long, val supportsRange: Boolean)
 
     private fun probeUrl(url: String): ProbeResult {
-        val req = Request.Builder().head().url(url).build()
+        val req = Request.Builder()
+            .head()
+            .url(url)
+            .header("User-Agent", resolveUserAgent(url))
+            .build()
         return try {
             httpClient.newCall(req).execute().use { resp ->
                 val len = resp.header("Content-Length")?.toLongOrNull() ?: 0L
@@ -320,6 +331,14 @@ class MultiThreadDownloader(
             }
         } catch (_: Exception) {
             ProbeResult(0L, false)
+        }
+    }
+
+    private fun resolveUserAgent(url: String): String {
+        return if (url.contains("googlevideo.com", ignoreCase = true)) {
+            "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+        } else {
+            "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         }
     }
 

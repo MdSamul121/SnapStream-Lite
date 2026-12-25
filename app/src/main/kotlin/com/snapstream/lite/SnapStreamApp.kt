@@ -3,6 +3,7 @@ package com.snapstream.lite
 import android.app.Application
 import android.webkit.WebSettings
 import com.snapstream.lite.data.remote.RemoteConfigManager
+import com.snapstream.lite.engine.extractor.ExtractionRouter
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ class SnapStreamApp : Application() {
         runCatching { WebSettings.getDefaultUserAgent(this) }
 
         appScope.launch {
+            runCatching { ExtractionRouter(this@SnapStreamApp, client).prewarm() }
             RemoteConfigManager.getInstance(this@SnapStreamApp).refreshIfNeeded(client)
         }
     }

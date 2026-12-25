@@ -70,10 +70,11 @@ class ExtractionRouter(
                 return@runCatching enrichSizes(res)
             }
 
-            // YouTube: Clean URL and use NewPipeExtractor v0.26.5 first (PO Token + n/sig support), Innertube as fallback
+            // YouTube: Clean URL and use NewPipeExtractor v0.26.5 first (PO Token + n/sig support), Innertube/Piped as fallback
             if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
                 val cleanYtUrl = cleanYouTubeUrl(url)
                 val res = runCatching { extractWithNewPipe(cleanYtUrl) }
+                    .onFailure { android.util.Log.e("SnapNP", "NewPipe failed: ${it.message}", it) }
                     .getOrElse { innertubeFallback.extract(cleanYtUrl) }
                 return@runCatching enrichSizes(res)
             }

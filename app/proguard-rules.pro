@@ -2,6 +2,8 @@
 -dontwarn org.schabi.newpipe.extractor.**
 -keep class org.mozilla.javascript.** { *; }
 -dontwarn org.mozilla.javascript.**
+-keep class com.grack.nanojson.** { *; }
+-keep class org.jsoup.** { *; }
 -dontwarn java.beans.**
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

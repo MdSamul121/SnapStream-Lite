@@ -28,18 +28,15 @@ class YoutubeInnertubeFallback(
                 "ANDROID_VR",
                 "1.60.19",
                 "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
-            ),
-            ClientProfile(
-                "IOS",
-                "20.10.4",
-                "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
             )
         )
 
         var lastError: String? = null
         for (client in clients) {
+            // Skip IOS without PO Token as googlevideo returns 403 on residential IPs
+            if (client.name == "IOS") continue
             try {
-                val result = fetchFromInnertube(videoId, url, client)
+                val result = fetchFromInnertube(videoId, url, client, useVisitorData = false)
                 if (result.videoOptions.isNotEmpty() || result.audioOptions.isNotEmpty()) {
                     Log.d("SnapYT", "Extracted via ${client.name}: ${result.videoOptions.size}v / ${result.audioOptions.size}a")
                     return result
@@ -49,7 +46,14 @@ class YoutubeInnertubeFallback(
                 lastError = e.message
             }
         }
-        error(lastError ?: "YouTube Innertube extraction failed")
+
+        // Fallback to Piped API instances (matching SnapStream Flutter fallback)
+        fetchFromPiped(videoId, url)?.let {
+            Log.d("SnapYT", "Extracted via Piped: ${it.videoOptions.size}v / ${it.audioOptions.size}a")
+            return it
+        }
+
+        error(lastError ?: "YouTube extraction failed")
     }
 
     @Volatile
@@ -82,8 +86,107 @@ class YoutubeInnertubeFallback(
         }.getOrDefault("")
     }
 
-    private fun fetchFromInnertube(videoId: String, sourceUrl: String, profile: ClientProfile): ExtractedVideo {
-        val visitorData = getVisitorData(profile)
+    private fun fetchFromPiped(videoId: String, sourceUrl: String): ExtractedVideo? {
+        val instances = listOf(
+            "https://api.piped.video",
+            "https://pipedapi.kavin.rocks",
+            "https://pipedapi.drgns.space",
+            "https://pipedapi.mha.fi"
+        )
+        for (base in instances) {
+            try {
+                val req = Request.Builder().url("$base/streams/$videoId").get().build()
+                val body = httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    resp.body?.string()
+                } ?: continue
+
+                val root = JSONObject(body)
+                val title = root.optString("title", "YouTube Video")
+                val uploader = root.optString("uploader", "YouTube")
+                val duration = root.optLong("duration", 0L)
+                val thumb = root.optString("thumbnailUrl").takeIf { it.isNotBlank() }
+
+                val audioOptions = mutableListOf<StreamOption>()
+                val aArr = root.optJSONArray("audioStreams")
+                var bestAudioUrl: String? = null
+                var bestBitrate = 0
+                if (aArr != null) {
+                    for (i in 0 until aArr.length()) {
+                        val a = aArr.getJSONObject(i)
+                        val u = a.optString("url")
+                        val br = a.optInt("bitrate")
+                        if (u.isNotBlank()) {
+                            if (br > bestBitrate) {
+                                bestBitrate = br
+                                bestAudioUrl = u
+                            }
+                            audioOptions.add(
+                                StreamOption(
+                                    id = UUID.randomUUID().toString(),
+                                    url = u,
+                                    qualityLabel = "${br / 1000} kbps",
+                                    mimeType = "audio/mp4",
+                                    bitrate = br,
+                                    isAudioOnly = true
+                                )
+                            )
+                        }
+                    }
+                }
+
+                val videoOptions = mutableListOf<StreamOption>()
+                val vArr = root.optJSONArray("videoStreams")
+                if (vArr != null) {
+                    for (i in 0 until vArr.length()) {
+                        val v = vArr.getJSONObject(i)
+                        val u = v.optString("url")
+                        val mime = v.optString("mimeType", "video/mp4")
+                        if (u.isBlank() || !mime.startsWith("video/mp4")) continue
+                        val videoOnly = v.optBoolean("videoOnly", false)
+                        if (videoOnly && bestAudioUrl == null) continue
+                        val q = v.optString("quality", "720p")
+                        if (videoOptions.none { it.qualityLabel == q }) {
+                            videoOptions.add(
+                                StreamOption(
+                                    id = UUID.randomUUID().toString(),
+                                    url = u,
+                                    audioUrl = if (videoOnly) bestAudioUrl else null,
+                                    qualityLabel = q,
+                                    mimeType = "video/mp4",
+                                    bitrate = v.optInt("bitrate"),
+                                    requiresMuxing = videoOnly
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (videoOptions.isNotEmpty() || audioOptions.isNotEmpty()) {
+                    return ExtractedVideo(
+                        sourceUrl = sourceUrl,
+                        title = title,
+                        uploader = uploader,
+                        durationSeconds = duration,
+                        thumbnailUrl = thumb,
+                        platform = "YouTube",
+                        videoOptions = videoOptions.sortedByDescending { parseRes(it.qualityLabel) },
+                        audioOptions = audioOptions.sortedByDescending { it.bitrate }
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun fetchFromInnertube(
+        videoId: String,
+        sourceUrl: String,
+        profile: ClientProfile,
+        useVisitorData: Boolean = false
+    ): ExtractedVideo {
+        val visitorData = if (useVisitorData) getVisitorData(profile) else ""
         val payload = JSONObject().apply {
             put("videoId", videoId)
             put("contentCheckOk", true)

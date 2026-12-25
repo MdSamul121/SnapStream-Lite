@@ -34,7 +34,7 @@ class ExtractionRouter(
     private val remoteConfig = RemoteConfigManager.getInstance(appContext.applicationContext)
     private val facebookExtractor = FacebookExtractor(httpClient, remoteConfig)
     private val tiktokExtractor = TikTokExtractor(httpClient)
-    private val innertubeFallback = YoutubeInnertubeFallback(httpClient)
+    private val innertubeFallback = YoutubeInnertubeFallback(httpClient, remoteConfig)
     private val webViewSniffer = WebViewStreamSniffer(appContext.applicationContext)
 
     private fun ensureInitialized() {

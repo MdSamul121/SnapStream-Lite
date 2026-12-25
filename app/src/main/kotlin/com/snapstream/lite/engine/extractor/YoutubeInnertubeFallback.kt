@@ -1,5 +1,6 @@
 package com.snapstream.lite.engine.extractor
 
+import com.snapstream.lite.data.remote.RemoteConfigManager
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -8,17 +9,30 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * SnapTube-inspired YouTube Innertube multi-client fallback (ANDROID_VR / IOS).
- * Used automatically when NewPipeExtractor fails or is rate-limited.
+ * SnapTube-inspired YouTube Innertube multi-client extractor (ANDROID_VR / IOS).
+ * Prefers H.264 (avc1) over AV1 (av01) for 100% compatibility with Android NativeMediaMuxer.
  */
-class YoutubeInnertubeFallback(private val httpClient: OkHttpClient) {
+class YoutubeInnertubeFallback(
+    private val httpClient: OkHttpClient,
+    private val remoteConfig: RemoteConfigManager? = null
+) {
 
     fun extract(url: String): ExtractedVideo {
         val videoId = extractVideoId(url) ?: error("Invalid YouTube URL")
 
-        val clients = listOf(
-            ClientProfile("ANDROID_VR", "1.60.19", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"),
-            ClientProfile("IOS", "20.10.4", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)")
+        val clients = remoteConfig?.getConfig()?.ytClients?.map {
+            ClientProfile(it.name, it.version, it.userAgent)
+        } ?: listOf(
+            ClientProfile(
+                "ANDROID_VR",
+                "1.60.19",
+                "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+            ),
+            ClientProfile(
+                "IOS",
+                "20.10.4",
+                "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+            )
         )
 
         var lastError: String? = null
@@ -96,6 +110,7 @@ class YoutubeInnertubeFallback(private val httpClient: OkHttpClient) {
         val adaptive = streamingData.optJSONArray("adaptiveFormats")
         var bestAudioUrl: String? = null
         var bestAudioBitrate = 0
+        var bestAudioLen = 0L
         if (adaptive != null) {
             for (i in 0 until adaptive.length()) {
                 val f = adaptive.getJSONObject(i)
@@ -103,10 +118,12 @@ class YoutubeInnertubeFallback(private val httpClient: OkHttpClient) {
                 if (streamUrl.isBlank()) continue
                 val mime = f.optString("mimeType")
                 val bitrate = f.optInt("bitrate")
+                val cl = f.optString("contentLength", "0").toLongOrNull() ?: 0L
                 if (mime.startsWith("audio/mp4")) {
                     if (bitrate > bestAudioBitrate) {
                         bestAudioBitrate = bitrate
                         bestAudioUrl = streamUrl
+                        bestAudioLen = cl
                     }
                     audioOptions.add(
                         StreamOption(
@@ -116,32 +133,45 @@ class YoutubeInnertubeFallback(private val httpClient: OkHttpClient) {
                             mimeType = "audio/mp4",
                             bitrate = bitrate,
                             isAudioOnly = true,
-                            contentLength = f.optString("contentLength", "0").toLongOrNull() ?: 0L
+                            contentLength = cl
                         )
                     )
                 }
             }
-            for (i in 0 until adaptive.length()) {
-                val f = adaptive.getJSONObject(i)
-                val streamUrl = f.optString("url")
-                val mime = f.optString("mimeType")
-                if (streamUrl.isBlank() || !mime.startsWith("video/mp4") || bestAudioUrl == null) continue
-                val label = f.optString("qualityLabel", "HD")
-                if (videoOptions.none { it.qualityLabel == label }) {
-                    videoOptions.add(
-                        StreamOption(
-                            id = UUID.randomUUID().toString(),
-                            url = streamUrl,
-                            audioUrl = bestAudioUrl,
-                            qualityLabel = label,
-                            mimeType = "video/mp4",
-                            bitrate = f.optInt("bitrate"),
-                            requiresMuxing = true
-                        )
-                    )
+
+            // First pass: prefer H.264 (avc1) for universal Android MediaMuxer compatibility
+            if (bestAudioUrl != null) {
+                for (preferAvc1 in listOf(true, false)) {
+                    for (i in 0 until adaptive.length()) {
+                        val f = adaptive.getJSONObject(i)
+                        val streamUrl = f.optString("url")
+                        val mime = f.optString("mimeType")
+                        if (streamUrl.isBlank() || !mime.startsWith("video/mp4")) continue
+                        val isAvc1 = mime.contains("avc1", ignoreCase = true)
+                        if (preferAvc1 && !isAvc1) continue
+
+                        val label = f.optString("qualityLabel", "HD")
+                        val cl = f.optString("contentLength", "0").toLongOrNull() ?: 0L
+                        if (videoOptions.none { it.qualityLabel == label }) {
+                            videoOptions.add(
+                                StreamOption(
+                                    id = UUID.randomUUID().toString(),
+                                    url = streamUrl,
+                                    audioUrl = bestAudioUrl,
+                                    qualityLabel = label,
+                                    mimeType = "video/mp4",
+                                    bitrate = f.optInt("bitrate"),
+                                    requiresMuxing = true,
+                                    contentLength = if (cl > 0) cl + bestAudioLen else 0L
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
+
+        val sortedVideos = videoOptions.sortedByDescending { parseRes(it.qualityLabel) }
 
         return ExtractedVideo(
             sourceUrl = sourceUrl,
@@ -150,20 +180,18 @@ class YoutubeInnertubeFallback(private val httpClient: OkHttpClient) {
             durationSeconds = duration,
             thumbnailUrl = thumbUrl,
             platform = "YouTube",
-            videoOptions = videoOptions,
+            videoOptions = sortedVideos,
             audioOptions = audioOptions.sortedByDescending { it.bitrate }
         )
     }
 
+    private fun parseRes(label: String): Int {
+        return Regex("""(\d+)""").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    }
+
     private fun extractVideoId(url: String): String? {
-        val patterns = listOf(
-            Regex("""(?:v=|/shorts/|youtu\.be/|/embed/)([A-Za-z0-9_-]{11})""")
-        )
-        for (p in patterns) {
-            val match = p.find(url)
-            if (match != null) return match.groupValues[1]
-        }
-        return null
+        val pattern = Regex("""(?:v=|/shorts/|youtu\.be/|/embed/)([A-Za-z0-9_-]{11})""")
+        return pattern.find(url)?.groupValues?.get(1)
     }
 
     private data class ClientProfile(val name: String, val version: String, val userAgent: String)

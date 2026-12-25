@@ -1,6 +1,7 @@
 package com.snapstream.lite.engine.extractor
 
 import android.content.Context
+import android.util.LruCache
 import com.snapstream.lite.data.remote.RemoteConfigManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +13,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.UUID
@@ -36,6 +38,7 @@ class ExtractionRouter(
     private val tiktokExtractor = TikTokExtractor(httpClient)
     private val innertubeFallback = YoutubeInnertubeFallback(httpClient, remoteConfig)
     private val webViewSniffer = WebViewStreamSniffer(appContext.applicationContext)
+    private val ytCache = LruCache<String, ExtractedVideo>(30)
 
     private fun ensureInitialized() {
         if (!initialized) {
@@ -70,13 +73,19 @@ class ExtractionRouter(
                 return@runCatching enrichSizes(res)
             }
 
-            // YouTube: Clean URL and use NewPipeExtractor v0.26.5 first (PO Token + n/sig support), Innertube/Piped as fallback
+            // YouTube: LruCache -> Race fast Innertube (ANDROID_VR ~400ms) vs NewPipeExtractor v0.26.5 in parallel
             if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
                 val cleanYtUrl = cleanYouTubeUrl(url)
-                val res = runCatching { extractWithNewPipe(cleanYtUrl) }
-                    .onFailure { android.util.Log.e("SnapNP", "NewPipe failed: ${it.message}", it) }
-                    .getOrElse { innertubeFallback.extract(cleanYtUrl) }
-                return@runCatching enrichSizes(res)
+                ytCache.get(cleanYtUrl)?.let { return@runCatching it }
+                val res = raceExtractors(
+                    { innertubeFallback.extract(cleanYtUrl) },
+                    {
+                        runCatching { extractWithNewPipe(cleanYtUrl) }
+                            .onFailure { android.util.Log.e("SnapNP", "NewPipe failed: ${it.message}", it) }
+                            .getOrThrow()
+                    }
+                )
+                return@runCatching enrichSizes(res).also { ytCache.put(cleanYtUrl, it) }
             }
 
             // Other Social/Web URLs: try NewPipe first, WebView Sniffer as fallback
@@ -165,7 +174,12 @@ class ExtractionRouter(
         val info = StreamInfo.getInfo(service, url)
 
             val bestAudio = info.audioStreams
+                .filter {
+                    it.content.isNotBlank() &&
+                        (it.format?.suffix == "m4a" || it.format?.mimeType?.contains("mp4") == true)
+                }
                 .maxByOrNull { it.averageBitrate }
+                ?: info.audioStreams.filter { it.content.isNotBlank() }.maxByOrNull { it.averageBitrate }
 
             val videoOptions = mutableListOf<StreamOption>()
 
@@ -185,9 +199,15 @@ class ExtractionRouter(
                     )
                 }
 
-            // Video-only DASH streams (1080p/1440p/4K) paired with best audio for NativeMediaMuxer
+            // Video-only DASH streams (1080p/1440p/4K) paired with best M4A audio for NativeMediaMuxer
+            // Prefer MP4 H.264 (avc1) and avoid AV1/WebM for Android MediaMuxer compatibility
             info.videoOnlyStreams
-                .filter { it.content.isNotBlank() && bestAudio != null }
+                .filter {
+                    it.content.isNotBlank() &&
+                        bestAudio != null &&
+                        (it.format?.suffix == "mp4" || it.format?.mimeType?.contains("mp4") == true) &&
+                        it.codec?.contains("av01", ignoreCase = true) != true
+                }
                 .forEach { stream ->
                     val res = stream.resolution ?: "HD"
                     if (videoOptions.none { it.qualityLabel == res }) {

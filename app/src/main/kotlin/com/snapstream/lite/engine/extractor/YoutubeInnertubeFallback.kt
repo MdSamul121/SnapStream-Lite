@@ -49,12 +49,6 @@ class YoutubeInnertubeFallback(
             }
         }
 
-        // Fallback to Piped API instances (matching SnapStream Flutter fallback)
-        fetchFromPiped(videoId, url)?.let {
-            Log.d("SnapYT", "Extracted via Piped: ${it.videoOptions.size}v / ${it.audioOptions.size}a")
-            return it
-        }
-
         error(lastError ?: "YouTube extraction failed")
     }
 
@@ -284,33 +278,30 @@ class YoutubeInnertubeFallback(
                 }
             }
 
-            // First pass: prefer H.264 (avc1) for universal Android MediaMuxer compatibility
+            // Only use H.264 (avc1) for NativeMediaMuxer compatibility (AV1 fails addTrack on Android 10/11)
             if (bestAudioUrl != null) {
-                for (preferAvc1 in listOf(true, false)) {
-                    for (i in 0 until adaptive.length()) {
-                        val f = adaptive.getJSONObject(i)
-                        val streamUrl = f.optString("url")
-                        val mime = f.optString("mimeType")
-                        if (streamUrl.isBlank() || !mime.startsWith("video/mp4")) continue
-                        val isAvc1 = mime.contains("avc1", ignoreCase = true)
-                        if (preferAvc1 && !isAvc1) continue
+                for (i in 0 until adaptive.length()) {
+                    val f = adaptive.getJSONObject(i)
+                    val streamUrl = f.optString("url")
+                    val mime = f.optString("mimeType")
+                    if (streamUrl.isBlank() || !mime.startsWith("video/mp4")) continue
+                    if (mime.contains("av01", ignoreCase = true)) continue
 
-                        val label = f.optString("qualityLabel", "HD")
-                        val cl = f.optString("contentLength", "0").toLongOrNull() ?: 0L
-                        if (videoOptions.none { it.qualityLabel == label }) {
-                            videoOptions.add(
-                                StreamOption(
-                                    id = UUID.randomUUID().toString(),
-                                    url = streamUrl,
-                                    audioUrl = bestAudioUrl,
-                                    qualityLabel = label,
-                                    mimeType = "video/mp4",
-                                    bitrate = f.optInt("bitrate"),
-                                    requiresMuxing = true,
-                                    contentLength = if (cl > 0) cl + bestAudioLen else 0L
-                                )
+                    val label = f.optString("qualityLabel", "HD")
+                    val cl = f.optString("contentLength", "0").toLongOrNull() ?: 0L
+                    if (videoOptions.none { it.qualityLabel == label }) {
+                        videoOptions.add(
+                            StreamOption(
+                                id = UUID.randomUUID().toString(),
+                                url = streamUrl,
+                                audioUrl = bestAudioUrl,
+                                qualityLabel = label,
+                                mimeType = "video/mp4",
+                                bitrate = f.optInt("bitrate"),
+                                requiresMuxing = true,
+                                contentLength = if (cl > 0) cl + bestAudioLen else 0L
                             )
-                        }
+                        )
                     }
                 }
             }

@@ -181,6 +181,7 @@ class DownloadForegroundService : Service() {
         job.invokeOnCompletion {
             activeJobs.remove(downloadId)
             if (activeJobs.isEmpty()) {
+                notificationManager.cancel(NOTIFICATION_ID)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }

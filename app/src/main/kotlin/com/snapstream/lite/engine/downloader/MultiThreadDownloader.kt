@@ -87,8 +87,11 @@ class MultiThreadDownloader(
             }
 
             val completedAt = System.currentTimeMillis()
+            val finalSize = finalFile.length().coerceAtLeast(entity.totalBytes)
             val updated = downloadDao.getById(entity.id)?.copy(
                 status = DownloadStatus.COMPLETED,
+                downloadedBytes = finalSize,
+                totalBytes = finalSize,
                 completedAt = completedAt
             )
             if (updated != null) {

@@ -104,6 +104,10 @@ class FormatBottomSheetDialog : BottomSheetDialogFragment() {
             }
         }
 
+        binding.btnDownloadNow.isEnabled = false
+        binding.btnDownloadNow.alpha = 0.5f
+        binding.btnDownloadNow.text = "Extracting..."
+
         binding.btnDownloadNow.setOnClickListener {
             handleDownloadClick()
         }
@@ -118,6 +122,9 @@ class FormatBottomSheetDialog : BottomSheetDialogFragment() {
                 bindExtractedVideo(video)
             }.onFailure { err ->
                 binding.tvTitle.text = "Failed: ${err.message ?: "Unsupported URL"}"
+                binding.btnDownloadNow.isEnabled = false
+                binding.btnDownloadNow.alpha = 0.5f
+                binding.btnDownloadNow.text = "Failed"
             }
         }
     }
@@ -125,6 +132,9 @@ class FormatBottomSheetDialog : BottomSheetDialogFragment() {
     private fun bindExtractedVideo(video: ExtractedVideo) {
         extractedVideo = video
         binding.tvTitle.text = video.title
+        binding.btnDownloadNow.isEnabled = true
+        binding.btnDownloadNow.alpha = 1.0f
+        binding.btnDownloadNow.text = "Download"
 
         val audio = video.audioOptions.firstOrNull()
         val hdVideo = video.videoOptions.firstOrNull()

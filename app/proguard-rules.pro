@@ -4,6 +4,8 @@
 -dontwarn org.mozilla.javascript.**
 -keep class com.grack.nanojson.** { *; }
 -keep class org.jsoup.** { *; }
+-dontwarn org.jsoup.**
+-dontwarn org.jspecify.annotations.**
 -dontwarn java.beans.**
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

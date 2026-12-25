@@ -346,8 +346,10 @@ class MultiThreadDownloader(
         return when {
             url.contains("c=IOS", ignoreCase = true) ->
                 "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
-            url.contains("googlevideo.com", ignoreCase = true) ->
+            url.contains("c=ANDROID_VR", ignoreCase = true) ->
                 "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+            url.contains("googlevideo.com", ignoreCase = true) ->
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
             else ->
                 "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         }

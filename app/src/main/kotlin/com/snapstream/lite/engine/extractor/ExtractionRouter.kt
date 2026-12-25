@@ -70,10 +70,11 @@ class ExtractionRouter(
                 return@runCatching enrichSizes(res)
             }
 
-            // YouTube: Single lightweight Innertube POST (~0.4s); NewPipe only as fallback
+            // YouTube: Clean URL and use NewPipeExtractor v0.26.5 first (PO Token + n/sig support), Innertube as fallback
             if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
-                val res = runCatching { innertubeFallback.extract(url) }
-                    .getOrElse { extractWithNewPipe(url) }
+                val cleanYtUrl = cleanYouTubeUrl(url)
+                val res = runCatching { extractWithNewPipe(cleanYtUrl) }
+                    .getOrElse { innertubeFallback.extract(cleanYtUrl) }
                 return@runCatching enrichSizes(res)
             }
 
@@ -265,6 +266,12 @@ class ExtractionRouter(
             videoOptions = if (isAudio) emptyList() else listOf(option),
             audioOptions = if (isAudio) listOf(option) else emptyList()
         )
+    }
+
+    private fun cleanYouTubeUrl(rawUrl: String): String {
+        val match = Regex("""(?:youtube\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/|shorts/)([^"&?/\s]{11})""")
+            .find(rawUrl)
+        return if (match != null) "https://www.youtube.com/watch?v=${match.groupValues[1]}" else rawUrl
     }
 
     private fun parseResolutionNumber(res: String): Int {

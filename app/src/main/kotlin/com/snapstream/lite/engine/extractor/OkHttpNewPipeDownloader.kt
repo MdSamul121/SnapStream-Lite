@@ -1,5 +1,8 @@
 package com.snapstream.lite.engine.extractor
 
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -7,6 +10,7 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -58,14 +62,49 @@ class OkHttpNewPipeDownloader(
 
     companion object {
         private const val USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
+
+        private val cookieStore = ConcurrentHashMap<String, MutableList<Cookie>>()
 
         private val sharedClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
-                .connectionPool(okhttp3.ConnectionPool(10, 5, TimeUnit.MINUTES))
-                .connectTimeout(6, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
+                .connectionPool(okhttp3.ConnectionPool(12, 5, TimeUnit.MINUTES))
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
                 .followRedirects(true)
+                .followSslRedirects(true)
+                .retryOnConnectionFailure(true)
+                .cookieJar(object : CookieJar {
+                    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                        val list = cookieStore.getOrPut(url.host) { mutableListOf() }
+                        synchronized(list) {
+                            for (c in cookies) {
+                                list.removeAll { it.name == c.name }
+                                if (c.expiresAt > System.currentTimeMillis()) list.add(c)
+                            }
+                        }
+                    }
+
+                    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                        val host = url.host
+                        val now = System.currentTimeMillis()
+                        val result = mutableListOf<Cookie>()
+                        if (host.contains("youtube.com") || host.contains("googlevideo.com")) {
+                            result.add(Cookie.Builder().domain("youtube.com").path("/").name("SOCS").value("CAI").build())
+                            result.add(Cookie.Builder().domain("youtube.com").path("/").name("CONSENT").value("YES+cb.20220301-11-p0.en+FX+410").build())
+                        }
+                        cookieStore.forEach { (domain, cookies) ->
+                            if (host == domain || host.endsWith(".$domain")) {
+                                synchronized(cookies) {
+                                    cookies.filter { it.expiresAt > now }.forEach { c ->
+                                        if (result.none { it.name == c.name }) result.add(c)
+                                    }
+                                }
+                            }
+                        }
+                        return result
+                    }
+                })
                 .build()
         }
 

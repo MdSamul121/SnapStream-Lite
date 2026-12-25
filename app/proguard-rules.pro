@@ -7,6 +7,7 @@
 -dontwarn org.jsoup.**
 -dontwarn org.jspecify.annotations.**
 -dontwarn java.beans.**
+-keep class com.snapstream.lite.util.CompatUrlCodec { *; }
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }

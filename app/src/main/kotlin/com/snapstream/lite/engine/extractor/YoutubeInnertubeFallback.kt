@@ -35,15 +35,17 @@ class YoutubeInnertubeFallback(
         for (client in clients) {
             // Skip IOS without PO Token as googlevideo returns 403 on residential IPs
             if (client.name == "IOS") continue
-            try {
-                val result = fetchFromInnertube(videoId, url, client, useVisitorData = false)
-                if (result.videoOptions.isNotEmpty() || result.audioOptions.isNotEmpty()) {
-                    Log.d("SnapYT", "Extracted via ${client.name}: ${result.videoOptions.size}v / ${result.audioOptions.size}a")
-                    return result
+            for (useVd in listOf(false, true)) {
+                try {
+                    val result = fetchFromInnertube(videoId, url, client, useVisitorData = useVd)
+                    if (result.videoOptions.isNotEmpty() || result.audioOptions.isNotEmpty()) {
+                        Log.d("SnapYT", "Extracted via ${client.name} (vd=$useVd): ${result.videoOptions.size}v / ${result.audioOptions.size}a")
+                        return result
+                    }
+                } catch (e: Exception) {
+                    Log.e("SnapYT", "${client.name} (vd=$useVd) failed: ${e.message}")
+                    lastError = e.message
                 }
-            } catch (e: Exception) {
-                Log.e("SnapYT", "${client.name} failed: ${e.message}")
-                lastError = e.message
             }
         }
 

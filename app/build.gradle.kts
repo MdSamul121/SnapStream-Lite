@@ -1,7 +1,74 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
+}
+
+abstract class UrlCodecBackportFactory : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun createClassVisitor(
+        classContext: ClassContext,
+        nextClassVisitor: ClassVisitor
+    ): ClassVisitor {
+        return object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+            override fun visitMethod(
+                access: Int,
+                name: String?,
+                descriptor: String?,
+                signature: String?,
+                exceptions: Array<out String>?
+            ): MethodVisitor {
+                val mv = super.visitMethod(access, name, descriptor, signature, exceptions)
+                return object : MethodVisitor(Opcodes.ASM9, mv) {
+                    override fun visitMethodInsn(
+                        opcode: Int,
+                        owner: String?,
+                        mName: String?,
+                        mDesc: String?,
+                        isInterface: Boolean
+                    ) {
+                        if (opcode == Opcodes.INVOKESTATIC &&
+                            mDesc == "(Ljava/lang/String;Ljava/nio/charset/Charset;)Ljava/lang/String;"
+                        ) {
+                            if (owner == "java/net/URLDecoder" && mName == "decode") {
+                                super.visitMethodInsn(
+                                    Opcodes.INVOKESTATIC,
+                                    "com/snapstream/lite/util/CompatUrlCodec",
+                                    "decode",
+                                    mDesc,
+                                    false
+                                )
+                                return
+                            }
+                            if (owner == "java/net/URLEncoder" && mName == "encode") {
+                                super.visitMethodInsn(
+                                    Opcodes.INVOKESTATIC,
+                                    "com/snapstream/lite/util/CompatUrlCodec",
+                                    "encode",
+                                    mDesc,
+                                    false
+                                )
+                                return
+                            }
+                        }
+                        super.visitMethodInsn(opcode, owner, mName, mDesc, isInterface)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun isInstrumentable(classData: ClassData): Boolean {
+        return classData.className.startsWith("org.schabi.newpipe.")
+    }
 }
 
 android {
@@ -12,8 +79,8 @@ android {
         applicationId = "com.snapstream.lite"
         minSdk = 21
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.0.8"
+        versionCode = 10
+        versionName = "1.0.9"
     }
 
     buildTypes {
@@ -55,6 +122,15 @@ android {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.instrumentation.transformClassesWith(
+            UrlCodecBackportFactory::class.java,
+            InstrumentationScope.ALL
+        ) {}
     }
 }
 

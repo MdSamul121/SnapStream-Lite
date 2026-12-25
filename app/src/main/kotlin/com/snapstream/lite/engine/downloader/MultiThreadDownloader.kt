@@ -158,29 +158,36 @@ class MultiThreadDownloader(
         val lastReportBytes = AtomicLong(initialDownloaded)
         val semaphore = Semaphore(requestedThreads)
 
-        coroutineScope {
-            val jobs = chunks.filter { !it.isFinished }.map { chunk ->
-                async(Dispatchers.IO) {
-                    semaphore.withPermit {
-                        downloadChunk(
-                            downloadId = downloadId,
-                            url = url,
-                            targetFile = targetFile,
-                            chunk = chunk,
-                            totalBytes = totalBytes,
-                            bufferSizeBytes = bufferSizeBytes,
-                            totalDownloaded = totalDownloaded,
-                            lastReportTime = lastReportTime,
-                            lastReportBytes = lastReportBytes,
-                            onProgress = onProgress
-                        )
+        try {
+            coroutineScope {
+                val jobs = chunks.filter { !it.isFinished }.map { chunk ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            downloadChunk(
+                                downloadId = downloadId,
+                                url = url,
+                                targetFile = targetFile,
+                                chunk = chunk,
+                                totalBytes = totalBytes,
+                                bufferSizeBytes = bufferSizeBytes,
+                                totalDownloaded = totalDownloaded,
+                                lastReportTime = lastReportTime,
+                                lastReportBytes = lastReportBytes,
+                                onProgress = onProgress
+                            )
+                        }
                     }
                 }
+                jobs.awaitAll()
             }
-            jobs.awaitAll()
+            downloadDao.updateProgress(downloadId, totalBytes, totalBytes)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // Some googlevideo.com CDN nodes reject parallel Range requests with 403; fallback to single-stream GET
+            android.util.Log.w("SnapDL", "Multi-thread failed (${e.message}), falling back to single stream")
+            downloadDao.deleteChunks(downloadId)
+            downloadSingleStreamTracked(downloadId, url, targetFile, totalBytes, bufferSizeBytes, onProgress)
         }
-
-        downloadDao.updateProgress(downloadId, totalBytes, totalBytes)
     }
 
     private suspend fun downloadChunk(

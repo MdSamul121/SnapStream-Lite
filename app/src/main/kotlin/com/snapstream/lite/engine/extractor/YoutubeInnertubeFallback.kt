@@ -1,5 +1,6 @@
 package com.snapstream.lite.engine.extractor
 
+import android.util.Log
 import com.snapstream.lite.data.remote.RemoteConfigManager
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -40,33 +41,72 @@ class YoutubeInnertubeFallback(
             try {
                 val result = fetchFromInnertube(videoId, url, client)
                 if (result.videoOptions.isNotEmpty() || result.audioOptions.isNotEmpty()) {
+                    Log.d("SnapYT", "Extracted via ${client.name}: ${result.videoOptions.size}v / ${result.audioOptions.size}a")
                     return result
                 }
             } catch (e: Exception) {
+                Log.e("SnapYT", "${client.name} failed: ${e.message}")
                 lastError = e.message
             }
         }
         error(lastError ?: "YouTube Innertube extraction failed")
     }
 
+    @Volatile
+    private var cachedVisitorData: String? = null
+
+    private fun getVisitorData(profile: ClientProfile): String {
+        cachedVisitorData?.let { return it }
+        return runCatching {
+            val payload = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", profile.name)
+                        put("clientVersion", profile.version)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+            }
+            val req = Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .header("User-Agent", profile.userAgent)
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                val body = resp.body?.string() ?: ""
+                val vd = JSONObject(body).optJSONObject("responseContext")?.optString("visitorData", "") ?: ""
+                if (vd.isNotBlank()) cachedVisitorData = vd
+                vd
+            }
+        }.getOrDefault("")
+    }
+
     private fun fetchFromInnertube(videoId: String, sourceUrl: String, profile: ClientProfile): ExtractedVideo {
+        val visitorData = getVisitorData(profile)
         val payload = JSONObject().apply {
             put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
             put("context", JSONObject().apply {
                 put("client", JSONObject().apply {
                     put("clientName", profile.name)
                     put("clientVersion", profile.version)
                     put("hl", "en")
                     put("gl", "US")
+                    if (visitorData.isNotBlank()) put("visitorData", visitorData)
                 })
             })
         }
 
-        val req = Request.Builder()
+        val reqBuilder = Request.Builder()
             .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .header("User-Agent", profile.userAgent)
-            .build()
+        if (visitorData.isNotBlank()) {
+            reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+        }
+        val req = reqBuilder.build()
 
         val jsonStr = httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) error("Innertube HTTP ${resp.code}")

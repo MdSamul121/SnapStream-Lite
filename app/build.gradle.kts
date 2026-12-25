@@ -79,8 +79,8 @@ android {
         applicationId = "com.snapstream.lite"
         minSdk = 21
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.0.17"
+        versionCode = 19
+        versionName = "1.0.18"
     }
 
     buildTypes {

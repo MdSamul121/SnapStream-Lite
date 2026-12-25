@@ -63,23 +63,31 @@ class MultiThreadDownloader(
                     onProgress = onProgress
                 )
             } else {
-                // DASH: Download video + audio to cache, then mux natively
+                // DASH: Download video + audio in parallel (both using Range chunks to avoid YouTube throttling), then mux natively
                 val tempVideo = File(cacheDir, "${entity.id}_video.mp4")
                 val tempAudio = File(cacheDir, "${entity.id}_audio.m4a")
 
                 try {
-                    downloadFileMultiThread(
-                        downloadId = entity.id,
-                        url = entity.videoUrl,
-                        targetFile = tempVideo,
-                        requestedThreads = entity.threadCount.coerceIn(1, 16),
-                        bufferSizeBytes = bufferSizeKb * 1024,
-                        onProgress = onProgress
-                    )
+                    coroutineScope {
+                        val audioDeferred = async(Dispatchers.IO) {
+                            downloadAudioRangeFast(entity.audioUrl, tempAudio, bufferSizeKb * 1024)
+                        }
 
-                    // Audio stream is small; download with status update
-                    onPhase("Downloading audio...")
-                    downloadSingleStream(entity.audioUrl, tempAudio, bufferSizeKb * 1024)
+                        downloadFileMultiThread(
+                            downloadId = entity.id,
+                            url = entity.videoUrl,
+                            targetFile = tempVideo,
+                            requestedThreads = entity.threadCount.coerceIn(1, 16),
+                            bufferSizeBytes = bufferSizeKb * 1024,
+                            capProgressAt95 = true,
+                            onProgress = onProgress
+                        )
+
+                        if (!audioDeferred.isCompleted) {
+                            onPhase("Finishing audio...")
+                        }
+                        audioDeferred.await()
+                    }
 
                     downloadDao.updateStatus(entity.id, DownloadStatus.MUXING)
                     onPhase("Merging video & audio...")
@@ -130,14 +138,24 @@ class MultiThreadDownloader(
         targetFile: File,
         requestedThreads: Int,
         bufferSizeBytes: Int,
+        capProgressAt95: Boolean = false,
         onProgress: (ProgressUpdate) -> Unit
     ) {
         val probe = probeUrl(url)
         val totalBytes = probe.contentLength
         val canUseRanges = probe.supportsRange && totalBytes > MIN_MULTITHREAD_BYTES && requestedThreads > 1
 
+        val reportProgress: (ProgressUpdate) -> Unit = { update ->
+            if (capProgressAt95 && update.totalBytes > 0L) {
+                val capped = (update.downloadedBytes * 95L / 100L).coerceAtMost(update.totalBytes - 1L)
+                onProgress(update.copy(downloadedBytes = capped))
+            } else {
+                onProgress(update)
+            }
+        }
+
         if (!canUseRanges) {
-            downloadSingleStreamTracked(downloadId, url, targetFile, totalBytes, bufferSizeBytes, onProgress)
+            downloadSingleStreamTracked(downloadId, url, targetFile, totalBytes, bufferSizeBytes, capProgressAt95, reportProgress)
             return
         }
 
@@ -195,21 +213,23 @@ class MultiThreadDownloader(
                                 totalDownloaded = totalDownloaded,
                                 lastReportTime = lastReportTime,
                                 lastReportBytes = lastReportBytes,
-                                onProgress = onProgress
+                                capProgressAt95 = capProgressAt95,
+                                onProgress = reportProgress
                             )
                         }
                     }
                 }
                 jobs.awaitAll()
             }
-            downloadDao.updateProgress(downloadId, totalBytes, totalBytes)
-            onProgress(ProgressUpdate(downloadId, totalBytes, totalBytes, 0L))
+            val finalReported = if (capProgressAt95 && totalBytes > 1L) (totalBytes * 95L) / 100L else totalBytes
+            downloadDao.updateProgress(downloadId, finalReported, totalBytes)
+            reportProgress(ProgressUpdate(downloadId, totalBytes, totalBytes, 0L))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // Some googlevideo.com CDN nodes reject parallel Range requests with 403; fallback to single-stream GET
             android.util.Log.w("SnapDL", "Multi-thread failed (${e.message}), falling back to single stream")
             downloadDao.deleteChunks(downloadId)
-            downloadSingleStreamTracked(downloadId, url, targetFile, totalBytes, bufferSizeBytes, onProgress)
+            downloadSingleStreamTracked(downloadId, url, targetFile, totalBytes, bufferSizeBytes, capProgressAt95, reportProgress)
         }
     }
 
@@ -223,6 +243,7 @@ class MultiThreadDownloader(
         totalDownloaded: AtomicLong,
         lastReportTime: AtomicLong,
         lastReportBytes: AtomicLong,
+        capProgressAt95: Boolean,
         onProgress: (ProgressUpdate) -> Unit
     ) {
         var cursor = chunk.currentByte
@@ -272,7 +293,10 @@ class MultiThreadDownloader(
                         if (elapsed >= PROGRESS_INTERVAL_MS && lastReportTime.compareAndSet(prevTime, now)) {
                             val prevBytes = lastReportBytes.getAndSet(currentTotal)
                             val speed = ((currentTotal - prevBytes) * 1000L) / elapsed.coerceAtLeast(1L)
-                            downloadDao.updateProgress(downloadId, currentTotal, totalBytes)
+                            val dbBytes = if (capProgressAt95 && totalBytes > 1L) {
+                                (currentTotal * 95L / 100L).coerceAtMost(totalBytes - 1L)
+                            } else currentTotal
+                            downloadDao.updateProgress(downloadId, dbBytes, totalBytes)
                             onProgress(ProgressUpdate(downloadId, currentTotal, totalBytes, speed))
                         }
                     }
@@ -289,6 +313,7 @@ class MultiThreadDownloader(
         targetFile: File,
         knownTotal: Long,
         bufferSizeBytes: Int,
+        capProgressAt95: Boolean = false,
         onProgress: (ProgressUpdate) -> Unit
     ) {
         val request = Request.Builder()
@@ -327,13 +352,78 @@ class MultiThreadDownloader(
                             val speed = ((downloaded - lastBytes) * 1000L) / elapsed.coerceAtLeast(1L)
                             lastTime = now
                             lastBytes = downloaded
-                            downloadDao.updateProgress(downloadId, downloaded, total)
+                            val dbBytes = if (capProgressAt95 && total > 1L) {
+                                (downloaded * 95L / 100L).coerceAtMost(total - 1L)
+                            } else downloaded
+                            downloadDao.updateProgress(downloadId, dbBytes, total)
                             onProgress(ProgressUpdate(downloadId, downloaded, total, speed))
                         }
                     }
                 }
             }
-            downloadDao.updateProgress(downloadId, downloaded, total)
+            val finalDbBytes = if (capProgressAt95 && total > 1L) (total * 95L) / 100L else downloaded
+            downloadDao.updateProgress(downloadId, finalDbBytes, total)
+        }
+    }
+
+    /**
+     * Downloads DASH audio using parallel Range chunks (up to 4 threads) to bypass
+     * YouTube googlevideo single-stream throttling; falls back to single GET if unsupported.
+     */
+    private suspend fun downloadAudioRangeFast(url: String, targetFile: File, bufferSizeBytes: Int) {
+        val probe = probeUrl(url)
+        val totalBytes = probe.contentLength
+        if (!probe.supportsRange || totalBytes <= 0L) {
+            downloadSingleStream(url, targetFile, bufferSizeBytes)
+            return
+        }
+
+        val threads = if (totalBytes > 512L * 1024L) 4 else 2
+        val chunkSize = totalBytes / threads
+        RandomAccessFile(targetFile, "rw").use { raf ->
+            raf.setLength(totalBytes)
+        }
+
+        try {
+            coroutineScope {
+                val jobs = (0 until threads).map { idx ->
+                    val start = idx * chunkSize
+                    val end = if (idx == threads - 1) totalBytes - 1 else ((idx + 1) * chunkSize) - 1
+                    async(Dispatchers.IO) {
+                        val req = Request.Builder()
+                            .url(url)
+                            .header("User-Agent", resolveUserAgent(url))
+                            .addHeader("Accept", "*/*")
+                            .addHeader("Accept-Encoding", "identity")
+                            .addHeader("Range", "bytes=$start-$end")
+                            .build()
+                        httpClient.newCall(req).execute().use { resp ->
+                            val validFull = resp.code == 200 && start == 0L && end == totalBytes - 1
+                            if (resp.code != 206 && !validFull) {
+                                error("Audio chunk HTTP ${resp.code}")
+                            }
+                            val body = resp.body ?: error("Empty audio chunk body")
+                            val buf = ByteArray(bufferSizeBytes)
+                            RandomAccessFile(targetFile, "rw").use { raf ->
+                                raf.seek(start)
+                                body.byteStream().use { input ->
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        val read = input.read(buf)
+                                        if (read == -1) break
+                                        raf.write(buf, 0, read)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                jobs.awaitAll()
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            android.util.Log.w("SnapDL", "Parallel audio failed (${e.message}), falling back to single stream")
+            downloadSingleStream(url, targetFile, bufferSizeBytes)
         }
     }
 

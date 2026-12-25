@@ -78,7 +78,13 @@ class DownloadForegroundService : Service() {
 
                 val result = downloader.downloadTask(
                     entity = entity,
-                    bufferSizeKb = prefs.bufferSizeKb
+                    bufferSizeKb = prefs.bufferSizeKb,
+                    onPhase = { phase ->
+                        notificationManager.notify(
+                            NOTIFICATION_ID,
+                            buildNotification("${entity.title} • $phase", 100, true)
+                        )
+                    }
                 ) { progress ->
                     val pct = if (progress.totalBytes > 0) {
                         ((progress.downloadedBytes * 100) / progress.totalBytes).toInt().coerceIn(0, 100)
@@ -91,6 +97,10 @@ class DownloadForegroundService : Service() {
                 }
 
                 result.onSuccess { file ->
+                    notificationManager.notify(
+                        NOTIFICATION_ID,
+                        buildNotification("${entity.title} • Saving...", 100, true)
+                    )
                     publishToMediaStoreIfNeeded(file, entity.mimeType)
                     MediaScannerConnection.scanFile(
                         applicationContext,

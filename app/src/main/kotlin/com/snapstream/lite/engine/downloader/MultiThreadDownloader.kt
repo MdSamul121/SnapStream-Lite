@@ -42,6 +42,7 @@ class MultiThreadDownloader(
     suspend fun downloadTask(
         entity: DownloadEntity,
         bufferSizeKb: Int = 64,
+        onPhase: (String) -> Unit = {},
         onProgress: (ProgressUpdate) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         try {
@@ -73,10 +74,12 @@ class MultiThreadDownloader(
                     onProgress = onProgress
                 )
 
-                // Audio stream is small; download with up to 2 threads
+                // Audio stream is small; download with status update
+                onPhase("Downloading audio...")
                 downloadSingleStream(entity.audioUrl, tempAudio, bufferSizeKb * 1024)
 
                 downloadDao.updateStatus(entity.id, DownloadStatus.MUXING)
+                onPhase("Merging video & audio...")
                 NativeMediaMuxer.mux(tempVideo, tempAudio, finalFile).getOrThrow()
 
                 tempVideo.delete()
@@ -182,6 +185,7 @@ class MultiThreadDownloader(
                 jobs.awaitAll()
             }
             downloadDao.updateProgress(downloadId, totalBytes, totalBytes)
+            onProgress(ProgressUpdate(downloadId, totalBytes, totalBytes, 0L))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // Some googlevideo.com CDN nodes reject parallel Range requests with 403; fallback to single-stream GET

@@ -31,11 +31,17 @@ class PrefsManager(context: Context) {
         get() = prefs.getInt(KEY_BUFFER_SIZE_KB, 64).coerceIn(16, 256)
         set(value) = prefs.edit().putInt(KEY_BUFFER_SIZE_KB, value.coerceIn(16, 256)).apply()
 
+    /** Global speed limit in KB/s (0 = Unlimited). */
+    var speedLimitKbps: Int
+        get() = prefs.getInt(KEY_SPEED_LIMIT_KBPS, 0).coerceAtLeast(0)
+        set(value) = prefs.edit().putInt(KEY_SPEED_LIMIT_KBPS, value.coerceAtLeast(0)).apply()
+
     companion object {
         private const val KEY_DEFAULT_THREADS = "pref_default_threads"
         private const val KEY_MAX_CONCURRENT_TASKS = "pref_max_concurrent_tasks"
         private const val KEY_WIFI_ONLY = "pref_wifi_only"
         private const val KEY_AUTO_MUX = "pref_auto_mux"
         private const val KEY_BUFFER_SIZE_KB = "pref_buffer_size_kb"
+        private const val KEY_SPEED_LIMIT_KBPS = "pref_speed_limit_kbps"
     }
 }

@@ -12,6 +12,7 @@ import com.snapstream.lite.data.prefs.PrefsManager
 import com.snapstream.lite.data.remote.AppUpdateManager
 import com.snapstream.lite.data.remote.RemoteConfigManager
 import com.snapstream.lite.databinding.FragmentSettingsBinding
+import com.snapstream.lite.engine.downloader.SpeedLimiter
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
 import com.snapstream.lite.ui.about.AboutActivity
 import kotlinx.coroutines.launch
@@ -50,6 +51,16 @@ class SettingsFragment : Fragment() {
             binding.tvConcurrentLabel.text = "Max Concurrent Tasks: $tasks"
         }
 
+        val initialLimit = (prefs.speedLimitKbps / 256) * 256
+        binding.sliderSpeedLimit.value = initialLimit.coerceIn(0, 10240).toFloat()
+        binding.tvSpeedLimitLabel.text = formatLimitLabel(initialLimit)
+        binding.sliderSpeedLimit.addOnChangeListener { _, value, _ ->
+            val kbps = value.toInt()
+            prefs.speedLimitKbps = kbps
+            SpeedLimiter.setLimitKbps(kbps)
+            binding.tvSpeedLimitLabel.text = formatLimitLabel(kbps)
+        }
+
         binding.switchAutoMux.isChecked = prefs.autoMux
         binding.switchAutoMux.setOnCheckedChangeListener { _, isChecked ->
             prefs.autoMux = isChecked
@@ -85,6 +96,14 @@ class SettingsFragment : Fragment() {
 
         binding.btnAboutDev.setOnClickListener {
             startActivity(Intent(requireContext(), AboutActivity::class.java))
+        }
+    }
+
+    private fun formatLimitLabel(kbps: Int): String {
+        return when {
+            kbps <= 0 -> "Global Speed Limit: Unlimited"
+            kbps >= 1024 -> String.format("Global Speed Limit: %.1f MB/s", kbps / 1024f)
+            else -> "Global Speed Limit: $kbps KB/s"
         }
     }
 

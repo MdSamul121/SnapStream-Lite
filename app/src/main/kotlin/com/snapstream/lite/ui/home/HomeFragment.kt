@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.snapstream.lite.data.prefs.PrefsManager
 import com.snapstream.lite.databinding.FragmentHomeBinding
+import com.snapstream.lite.ui.downloads.BatchDownloadDialog
 import com.snapstream.lite.ui.format.FormatBottomSheetDialog
 import com.snapstream.lite.ui.tools.VaultActivity
 import com.snapstream.lite.ui.tools.WhatsAppStatusActivity
@@ -33,8 +34,17 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val prefs = PrefsManager(requireContext())
+        val limitText = when {
+            prefs.speedLimitKbps <= 0 -> "Unlimited"
+            prefs.speedLimitKbps >= 1024 -> "${prefs.speedLimitKbps / 1024} MB/s"
+            else -> "${prefs.speedLimitKbps} KB/s"
+        }
         binding.tvEngineStatus.text =
-            "Custom Native Extractor • Native MediaMuxer • ${prefs.defaultThreads} Threads"
+            "AB DM Multi-Segment Engine • ${prefs.defaultThreads} Threads • Limit: $limitText"
+
+        binding.btnBatch.setOnClickListener {
+            BatchDownloadDialog.show(requireContext())
+        }
 
         binding.btnPaste.setOnClickListener {
             val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

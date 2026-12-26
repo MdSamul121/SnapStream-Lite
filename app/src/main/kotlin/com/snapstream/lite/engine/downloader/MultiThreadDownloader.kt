@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -116,9 +117,11 @@ class MultiThreadDownloader(
                 downloadDao.updateDownload(updated)
             }
             downloadDao.deleteChunks(entity.id)
+            DownloadLiveStats.remove(entity.id)
 
             Result.success(finalFile)
         } catch (ce: CancellationException) {
+            DownloadLiveStats.remove(entity.id)
             // Preserve PAUSED state if cancelled by user pause
             val current = downloadDao.getById(entity.id)
             if (current?.status == DownloadStatus.DOWNLOADING) {
@@ -126,6 +129,7 @@ class MultiThreadDownloader(
             }
             throw ce
         } catch (e: Exception) {
+            DownloadLiveStats.remove(entity.id)
             android.util.Log.e("SnapDL", "Download failed for ${entity.id}: ${e.message}", e)
             downloadDao.updateStatus(entity.id, DownloadStatus.FAILED, e.message ?: "Download failed")
             Result.failure(e)
@@ -196,6 +200,16 @@ class MultiThreadDownloader(
         val totalDownloaded = AtomicLong(initialDownloaded)
         val lastReportTime = AtomicLong(System.currentTimeMillis())
         val lastReportBytes = AtomicLong(initialDownloaded)
+        val partStates = ConcurrentHashMap<Int, DownloadLiveStats.PartState>()
+        chunks.forEach { c ->
+            partStates[c.chunkIndex] = DownloadLiveStats.PartState(
+                index = c.chunkIndex,
+                startByte = c.startByte,
+                endByte = c.endByte,
+                currentByte = c.currentByte,
+                isFinished = c.isFinished
+            )
+        }
         val semaphore = Semaphore(requestedThreads)
 
         try {
@@ -213,6 +227,7 @@ class MultiThreadDownloader(
                                 totalDownloaded = totalDownloaded,
                                 lastReportTime = lastReportTime,
                                 lastReportBytes = lastReportBytes,
+                                partStates = partStates,
                                 capProgressAt95 = capProgressAt95,
                                 onProgress = reportProgress
                             )
@@ -243,12 +258,20 @@ class MultiThreadDownloader(
         totalDownloaded: AtomicLong,
         lastReportTime: AtomicLong,
         lastReportBytes: AtomicLong,
+        partStates: ConcurrentHashMap<Int, DownloadLiveStats.PartState>,
         capProgressAt95: Boolean,
         onProgress: (ProgressUpdate) -> Unit
     ) {
         var cursor = chunk.currentByte
         if (cursor > chunk.endByte) {
-            downloadDao.updateChunkProgress(chunk.chunkId, cursor, true)
+            partStates[chunk.chunkIndex] = DownloadLiveStats.PartState(
+            index = chunk.chunkIndex,
+            startByte = chunk.startByte,
+            endByte = chunk.endByte,
+            currentByte = cursor,
+            isFinished = true
+        )
+        downloadDao.updateChunkProgress(chunk.chunkId, cursor, true)
             return
         }
 
@@ -281,6 +304,14 @@ class MultiThreadDownloader(
                         cursor += read
                         bytesSinceCheckpoint += read
                         val currentTotal = totalDownloaded.addAndGet(read.toLong())
+                        partStates[chunk.chunkIndex] = DownloadLiveStats.PartState(
+                            index = chunk.chunkIndex,
+                            startByte = chunk.startByte,
+                            endByte = chunk.endByte,
+                            currentByte = cursor,
+                            isFinished = false
+                        )
+                        SpeedLimiter.throttle(read)
 
                         if (bytesSinceCheckpoint >= CHECKPOINT_INTERVAL_BYTES) {
                             downloadDao.updateChunkProgress(chunk.chunkId, cursor, false)
@@ -297,6 +328,13 @@ class MultiThreadDownloader(
                                 (currentTotal * 95L / 100L).coerceAtMost(totalBytes - 1L)
                             } else currentTotal
                             downloadDao.updateProgress(downloadId, dbBytes, totalBytes)
+                            DownloadLiveStats.updateProgress(
+                                downloadId = downloadId,
+                                downloadedBytes = dbBytes,
+                                totalBytes = totalBytes,
+                                speedBytesPerSec = speed,
+                                parts = partStates.values.sortedBy { it.index }
+                            )
                             onProgress(ProgressUpdate(downloadId, currentTotal, totalBytes, speed))
                         }
                     }
@@ -304,6 +342,13 @@ class MultiThreadDownloader(
             }
         }
 
+        partStates[chunk.chunkIndex] = DownloadLiveStats.PartState(
+            index = chunk.chunkIndex,
+            startByte = chunk.startByte,
+            endByte = chunk.endByte,
+            currentByte = cursor,
+            isFinished = true
+        )
         downloadDao.updateChunkProgress(chunk.chunkId, cursor, true)
     }
 
@@ -345,6 +390,7 @@ class MultiThreadDownloader(
                         if (read == -1) break
                         out.write(buffer, 0, read)
                         downloaded += read
+                        SpeedLimiter.throttle(read)
 
                         val now = System.currentTimeMillis()
                         val elapsed = now - lastTime
@@ -356,6 +402,15 @@ class MultiThreadDownloader(
                                 (downloaded * 95L / 100L).coerceAtMost(total - 1L)
                             } else downloaded
                             downloadDao.updateProgress(downloadId, dbBytes, total)
+                            DownloadLiveStats.updateProgress(
+                                downloadId = downloadId,
+                                downloadedBytes = dbBytes,
+                                totalBytes = total,
+                                speedBytesPerSec = speed,
+                                parts = if (total > 0L) listOf(
+                                    DownloadLiveStats.PartState(0, 0L, total - 1L, downloaded, false)
+                                ) else emptyList()
+                            )
                             onProgress(ProgressUpdate(downloadId, downloaded, total, speed))
                         }
                     }

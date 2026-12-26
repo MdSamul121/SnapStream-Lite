@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_canvas">#0B0F19</color>
-    <color name="surface_1">#131B2E</color>
-    <color name="surface_2">#1E293B</color>
-    <color name="primary_violet">#8B5CF6</color>
-    <color name="primary_blue">#3B82F6</color>
-    <color name="accent_cyan">#38BDF8</color>
-    <color name="text_primary">#F8FAFC</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="amber_4k">#FBBF24</color>
-    <color name="emerald_audio">#10B981</color>
+    <!-- AB Download Manager Dark Theme Palette -->
+    <color name="bg_canvas">#16161E</color>
+    <color name="surface_1">#1E1F22</color>
+    <color name="surface_2">#2A2B2F</color>
+    <color name="surface_border">#363842</color>
+    <color name="primary_violet">#B85DFF</color>
+    <color name="primary_blue">#4791BF</color>
+    <color name="accent_cyan">#60A6D9</color>
+    <color name="abdm_info">#40A9F3</color>
+    <color name="text_primary">#E6E8EC</color>
+    <color name="text_secondary">#9AA0A6</color>
+    <color name="amber_4k">#F6C244</color>
+    <color name="emerald_audio">#45B36B</color>
+    <color name="error_red">#EA4C3C</color>
 </resources>

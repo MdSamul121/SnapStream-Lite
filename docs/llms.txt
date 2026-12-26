@@ -5,9 +5,9 @@
 - Website: https://snapstreem.arifur.cyou/
 - Mirror: https://snapstreem.pages.dev/
 - GitHub Repository: https://github.com/MdSamul121/SnapStream-Lite
-- Latest Release (v1.0.19): https://github.com/MdSamul121/SnapStream-Lite/releases/tag/v1.0.19
-- Direct APK (arm64-v8a): https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.19/app-arm64-v8a-release.apk
-- Direct APK (armeabi-v7a): https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.0.19/app-armeabi-v7a-release.apk
+- Latest Release (v1.1.0): https://github.com/MdSamul121/SnapStream-Lite/releases/tag/v1.1.0
+- Direct APK (arm64-v8a): https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.1.0/app-arm64-v8a-release.apk
+- Direct APK (armeabi-v7a): https://github.com/MdSamul121/SnapStream-Lite/releases/download/v1.1.0/app-armeabi-v7a-release.apk
 - License: GPL-3.0
 - Developer: Arifur Rahman (https://arifur.cyou)
 

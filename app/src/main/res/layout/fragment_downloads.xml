@@ -5,23 +5,122 @@
     android:layout_height="match_parent"
     android:background="@color/bg_canvas"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="14dp">
 
-    <TextView
-        android:layout_width="wrap_content"
+    <!-- AB DM Header + Live Global Speed Pill -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Downloads"
-        android:textColor="@color/text_primary"
-        android:textSize="22sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Downloads"
+            android:textColor="@color/text_primary"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_global_speed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_abdm_chip"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="↓ 0 KB/s • Unlimited"
+            android:textColor="@color/accent_cyan"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- AB DM Action Toolbar: Resume All / Pause All / Speed Limit / Batch -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_resume_all"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="▶ Resume All"
+                android:textColor="@color/emerald_audio"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_pause_all"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="⏸ Pause All"
+                android:textColor="@color/amber_4k"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_speed_limit"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="⚡ Limit"
+                android:textColor="@color/accent_cyan"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_batch_add"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="+ Batch"
+                android:textColor="@color/primary_violet"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- AB DM Search Box -->
+    <EditText
+        android:id="@+id/et_search_downloads"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_abdm_chip"
+        android:hint="Search downloads..."
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingHorizontal="12dp"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_secondary"
+        android:textSize="13sp" />
+
+    <!-- AB DM Category Tabs -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_filter"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:layout_marginTop="10dp"
+        android:layout_height="38dp"
+        android:layout_marginTop="8dp"
         android:background="@color/surface_1"
-        app:tabIndicatorColor="@color/accent_cyan"
+        app:tabIndicatorColor="@color/primary_blue"
+        app:tabMode="scrollable"
         app:tabSelectedTextColor="@color/accent_cyan"
         app:tabTextColor="@color/text_secondary">
 
@@ -39,13 +138,23 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Completed" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Video" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Music" />
     </com.google.android.material.tabs.TabLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_downloads"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         android:layout_weight="1" />
 
     <TextView
@@ -53,6 +162,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:layout_marginVertical="32dp"
         android:text="No downloads yet"
         android:textColor="@color/text_secondary"
         android:textSize="14sp"

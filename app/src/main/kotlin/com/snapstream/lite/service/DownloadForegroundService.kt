@@ -17,7 +17,9 @@ import com.snapstream.lite.R
 import com.snapstream.lite.data.local.AppDatabase
 import com.snapstream.lite.data.local.DownloadStatus
 import com.snapstream.lite.data.prefs.PrefsManager
+import com.snapstream.lite.engine.downloader.DownloadLiveStats
 import com.snapstream.lite.engine.downloader.MultiThreadDownloader
+import com.snapstream.lite.engine.downloader.SpeedLimiter
 import com.snapstream.lite.engine.extractor.ExtractionRouter
 import com.snapstream.lite.engine.extractor.OkHttpNewPipeDownloader
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +50,7 @@ class DownloadForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = PrefsManager(this)
+        SpeedLimiter.setLimitKbps(prefs.speedLimitKbps)
         configuredMaxConcurrent = prefs.maxConcurrentTasks
         taskSemaphore = Semaphore(configuredMaxConcurrent)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -73,6 +76,17 @@ class DownloadForegroundService : Service() {
                 return START_NOT_STICKY
             }
             startDownload(downloadId)
+            return START_NOT_STICKY
+        }
+
+        if (action == ACTION_PAUSE_ALL) {
+            pauseAllDownloads()
+            return START_NOT_STICKY
+        }
+
+        if (action == ACTION_RESUME_ALL) {
+            startForeground(NOTIFICATION_ID, buildNotification("Resuming downloads...", 0, true))
+            resumeAllDownloads()
             return START_NOT_STICKY
         }
 
@@ -120,6 +134,7 @@ class DownloadForegroundService : Service() {
                     entity = currentEntity,
                     bufferSizeKb = prefs.bufferSizeKb,
                     onPhase = { phase ->
+                        DownloadLiveStats.updatePhase(downloadId, phase)
                         notificationManager.notify(
                             NOTIFICATION_ID,
                             buildNotification("${currentEntity.title} • $phase", 100, true)
@@ -254,9 +269,36 @@ class DownloadForegroundService : Service() {
         return info.isConnected && info.type == ConnectivityManager.TYPE_WIFI
     }
 
+    private fun pauseAllDownloads() {
+        val ids = activeJobs.keys.toList()
+        ids.forEach { id ->
+            activeJobs[id]?.cancel()
+            activeJobs.remove(id)
+            DownloadLiveStats.remove(id)
+        }
+        serviceScope.launch {
+            val dao = AppDatabase.getInstance(applicationContext).downloadDao()
+            ids.forEach { id -> dao.updateStatus(id, DownloadStatus.PAUSED) }
+            stopForegroundIfIdle()
+        }
+    }
+
+    private fun resumeAllDownloads() {
+        serviceScope.launch {
+            val dao = AppDatabase.getInstance(applicationContext).downloadDao()
+            val all = dao.getPausedAndFailedIds()
+            if (all.isEmpty()) {
+                stopForegroundIfIdle()
+            } else {
+                all.forEach { id -> startDownload(id) }
+            }
+        }
+    }
+
     private fun pauseDownload(downloadId: String) {
         activeJobs[downloadId]?.cancel()
         activeJobs.remove(downloadId)
+        DownloadLiveStats.remove(downloadId)
         serviceScope.launch {
             AppDatabase.getInstance(applicationContext).downloadDao()
                 .updateStatus(downloadId, DownloadStatus.PAUSED)
@@ -267,6 +309,7 @@ class DownloadForegroundService : Service() {
     private fun cancelDownload(downloadId: String) {
         activeJobs[downloadId]?.cancel()
         activeJobs.remove(downloadId)
+        DownloadLiveStats.remove(downloadId)
         downloader.cleanupTempFiles(downloadId)
         serviceScope.launch {
             val dao = AppDatabase.getInstance(applicationContext).downloadDao()
@@ -379,6 +422,26 @@ class DownloadForegroundService : Service() {
         private const val ACTION_ENQUEUE = "com.snapstream.lite.ACTION_ENQUEUE"
         private const val ACTION_PAUSE = "com.snapstream.lite.ACTION_PAUSE"
         private const val ACTION_CANCEL = "com.snapstream.lite.ACTION_CANCEL"
+        private const val ACTION_PAUSE_ALL = "com.snapstream.lite.ACTION_PAUSE_ALL"
+        private const val ACTION_RESUME_ALL = "com.snapstream.lite.ACTION_RESUME_ALL"
+
+        fun pauseAll(context: Context) {
+            val intent = Intent(context, DownloadForegroundService::class.java).apply {
+                action = ACTION_PAUSE_ALL
+            }
+            runCatching { context.startService(intent) }
+        }
+
+        fun resumeAll(context: Context) {
+            val intent = Intent(context, DownloadForegroundService::class.java).apply {
+                action = ACTION_RESUME_ALL
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
 
         fun enqueue(context: Context, downloadId: String) {
             val intent = Intent(context, DownloadForegroundService::class.java).apply {

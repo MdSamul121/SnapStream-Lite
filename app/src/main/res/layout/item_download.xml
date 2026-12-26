@@ -15,8 +15,8 @@
 
         <ImageView
             android:id="@+id/iv_thumb"
-            android:layout_width="84dp"
-            android:layout_height="48dp"
+            android:layout_width="76dp"
+            android:layout_height="46dp"
             android:background="@color/surface_1"
             android:scaleType="centerCrop" />
 
@@ -39,44 +39,77 @@
 
             <TextView
                 android:id="@+id/tv_info"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textColor="@color/accent_cyan"
                 android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_speed_eta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <ProgressBar
-        android:id="@+id/progress_bar"
-        style="?android:attr/progressBarStyleHorizontal"
+    <!-- AB Download Manager Segmented Part Progress Bar -->
+    <com.snapstream.lite.ui.widget.SegmentedProgressView
+        android:id="@+id/segmented_progress"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="10dp"
-        android:max="100" />
+        android:layout_height="7dp"
+        android:layout_marginTop="10dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="end"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_details"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Parts"
+            android:textColor="@color/primary_violet"
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/btn_action"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
             android:text="Pause"
-            android:textColor="@color/accent_cyan" />
+            android:textColor="@color/accent_cyan"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btn_cancel"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
             android:text="Cancel"
-            android:textColor="@color/text_secondary" />
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
     </LinearLayout>
 
 </LinearLayout>

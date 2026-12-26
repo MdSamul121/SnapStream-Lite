@@ -16,6 +16,8 @@ import coil.load
 import com.snapstream.lite.data.local.DownloadEntity
 import com.snapstream.lite.data.local.DownloadStatus
 import com.snapstream.lite.databinding.ItemDownloadBinding
+import com.snapstream.lite.engine.downloader.DownloadLiveStats
+import com.snapstream.lite.ui.widget.SegmentedProgressView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,10 +29,25 @@ import java.io.File
 class DownloadsAdapter(
     private val onTogglePause: (DownloadEntity) -> Unit,
     private val onCancelOrDelete: (DownloadEntity) -> Unit,
-    private val onOpenFile: (DownloadEntity) -> Unit
+    private val onOpenFile: (DownloadEntity) -> Unit,
+    private val onOpenDetails: (DownloadEntity) -> Unit
 ) : ListAdapter<DownloadEntity, DownloadsAdapter.VH>(DIFF) {
 
     class VH(val binding: ItemDownloadBinding) : RecyclerView.ViewHolder(binding.root)
+
+    private var liveStatsMap: Map<String, DownloadLiveStats.LiveInfo> = emptyMap()
+    private val thumbScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    fun updateLiveStats(stats: Map<String, DownloadLiveStats.LiveInfo>) {
+        liveStatsMap = stats
+        if (itemCount > 0) {
+            notifyItemRangeChanged(0, itemCount, PAYLOAD_LIVE_STATS)
+        }
+    }
+
+    fun release() {
+        thumbScope.cancel()
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val binding = ItemDownloadBinding.inflate(
@@ -39,10 +56,12 @@ class DownloadsAdapter(
         return VH(binding)
     }
 
-    private val thumbScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    fun release() {
-        thumbScope.cancel()
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.contains(PAYLOAD_LIVE_STATS)) {
+            bindProgressAndStats(holder, getItem(position))
+        } else {
+            super.onBindViewHolder(holder, position, payloads)
+        }
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
@@ -75,18 +94,10 @@ class DownloadsAdapter(
                 }
             }
 
-            val pct = if (item.totalBytes > 0) {
-                ((item.downloadedBytes * 100) / item.totalBytes).toInt().coerceIn(0, 100)
-            } else 0
+            bindProgressAndStats(holder, item)
 
-            val downloadedMb = String.format("%.1f", item.downloadedBytes / (1024f * 1024f))
-            val totalMb = if (item.totalBytes > 0) {
-                String.format("%.1f MB", item.totalBytes / (1024f * 1024f))
-            } else "..."
-
-            tvInfo.text = "${item.qualityLabel} • ${item.threadCount} Threads • ${item.status.name} ($downloadedMb / $totalMb)"
-            progressBar.progress = if (item.status == DownloadStatus.COMPLETED) 100 else pct
-            progressBar.visibility = if (item.status == DownloadStatus.COMPLETED) View.GONE else View.VISIBLE
+            root.setOnClickListener { onOpenDetails(item) }
+            btnDetails.setOnClickListener { onOpenDetails(item) }
 
             when (item.status) {
                 DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> {
@@ -112,6 +123,44 @@ class DownloadsAdapter(
         }
     }
 
+    private fun bindProgressAndStats(holder: VH, item: DownloadEntity) {
+        val live = liveStatsMap[item.id]
+        val downloaded = live?.downloadedBytes ?: item.downloadedBytes
+        val total = (live?.totalBytes ?: item.totalBytes).coerceAtLeast(item.totalBytes)
+        val pct = if (item.status == DownloadStatus.COMPLETED) 100
+        else if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+        else 0
+
+        val statusText = live?.phase ?: item.status.name
+        val sizeStr = "${DownloadLiveStats.formatSize(downloaded)} / ${if (total > 0L) DownloadLiveStats.formatSize(total) else "..."}"
+
+        with(holder.binding) {
+            tvInfo.text = "${item.qualityLabel} • $statusText • $pct% ($sizeStr)"
+
+            if (item.status == DownloadStatus.DOWNLOADING && live != null) {
+                val speed = DownloadLiveStats.formatSpeed(live.speedBytesPerSec)
+                val eta = DownloadLiveStats.formatEta(live.etaSeconds)
+                val partsCount = live.parts.size.coerceAtLeast(1)
+                tvSpeedEta.visibility = View.VISIBLE
+                tvSpeedEta.text = "↓ $speed  •  ETA $eta  •  $partsCount Parts"
+            } else if (!item.errorMessage.isNullOrBlank() && item.status != DownloadStatus.COMPLETED) {
+                tvSpeedEta.visibility = View.VISIBLE
+                tvSpeedEta.text = item.errorMessage
+            } else {
+                tvSpeedEta.visibility = View.GONE
+            }
+
+            val barColor = when (item.status) {
+                DownloadStatus.COMPLETED -> SegmentedProgressView.COLOR_COMPLETE
+                DownloadStatus.PAUSED -> SegmentedProgressView.COLOR_PAUSED
+                DownloadStatus.MUXING -> SegmentedProgressView.COLOR_MUXING
+                DownloadStatus.FAILED -> SegmentedProgressView.COLOR_ERROR
+                else -> SegmentedProgressView.COLOR_ACTIVE
+            }
+            segmentedProgress.setState(pct, total, live?.parts.orEmpty(), barColor)
+        }
+    }
+
     private suspend fun loadLocalVideoFrame(context: Context, path: String): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val retriever = MediaMetadataRetriever()
@@ -131,6 +180,7 @@ class DownloadsAdapter(
     }
 
     companion object {
+        private const val PAYLOAD_LIVE_STATS = "payload_live_stats"
         private val localThumbCache = LruCache<String, Bitmap>(24)
 
         private val DIFF = object : DiffUtil.ItemCallback<DownloadEntity>() {

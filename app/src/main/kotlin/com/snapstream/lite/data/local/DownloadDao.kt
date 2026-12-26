@@ -34,6 +34,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET downloaded_bytes = :downloadedBytes, total_bytes = :totalBytes WHERE id = :id")
     suspend fun updateProgress(id: String, downloadedBytes: Long, totalBytes: Long)
 
+    @Query("SELECT id FROM downloads WHERE status IN ('PAUSED', 'FAILED', 'QUEUED') ORDER BY created_at ASC")
+    suspend fun getPausedAndFailedIds(): List<String>
+
     @Query("DELETE FROM downloads WHERE id = :id")
     suspend fun deleteById(id: String)
 

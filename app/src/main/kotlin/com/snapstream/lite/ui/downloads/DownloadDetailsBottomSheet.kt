@@ -3,6 +3,7 @@ package com.snapstream.lite.ui.downloads
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -16,6 +17,8 @@ import com.snapstream.lite.data.local.DownloadEntity
 import com.snapstream.lite.data.local.DownloadStatus
 import com.snapstream.lite.databinding.BottomSheetDownloadDetailsBinding
 import com.snapstream.lite.engine.downloader.DownloadLiveStats
+import com.snapstream.lite.service.DownloadForegroundService
+import com.snapstream.lite.ui.player.PlayerActivity
 import com.snapstream.lite.ui.widget.SegmentedProgressView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -70,6 +73,37 @@ class DownloadDetailsBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
+        binding.btnPrimaryAction.setOnClickListener {
+            val entity = currentEntity ?: return@setOnClickListener
+            when (entity.status) {
+                DownloadStatus.COMPLETED -> {
+                    val isContentUri = entity.filePath.startsWith("content://")
+                    if (!isContentUri && !File(entity.filePath).exists()) {
+                        Toast.makeText(requireContext(), "File not found", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    startActivity(
+                        Intent(requireContext(), PlayerActivity::class.java)
+                            .putExtra(PlayerActivity.EXTRA_FILE_PATH, entity.filePath)
+                    )
+                    dismiss()
+                }
+                DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> {
+                    DownloadForegroundService.pause(requireContext(), entity.id)
+                }
+                DownloadStatus.PAUSED, DownloadStatus.FAILED -> {
+                    DownloadForegroundService.enqueue(requireContext(), entity.id)
+                }
+                DownloadStatus.MUXING -> Unit
+            }
+        }
+
+        binding.btnDeleteItem.setOnClickListener {
+            val entity = currentEntity ?: return@setOnClickListener
+            DownloadForegroundService.cancel(requireContext(), entity.id)
+            dismiss()
+        }
+
         binding.btnCopyUrl.setOnClickListener {
             val url = currentEntity?.sourceUrl?.ifBlank { currentEntity?.videoUrl } ?: return@setOnClickListener
             val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -89,6 +123,15 @@ class DownloadDetailsBottomSheet : BottomSheetDialogFragment() {
 
     private fun render(entity: DownloadEntity, live: DownloadLiveStats.LiveInfo?) {
         binding.tvDetailTitle.text = entity.title
+
+        binding.btnPrimaryAction.text = when (entity.status) {
+            DownloadStatus.COMPLETED -> "Open / Play"
+            DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> "Pause"
+            DownloadStatus.PAUSED, DownloadStatus.FAILED -> "Resume"
+            DownloadStatus.MUXING -> "Muxing..."
+        }
+        binding.btnPrimaryAction.isEnabled = entity.status != DownloadStatus.MUXING
+        binding.btnDeleteItem.text = if (entity.status == DownloadStatus.COMPLETED) "Delete" else "Cancel"
 
         val downloaded = live?.downloadedBytes ?: entity.downloadedBytes
         val total = (live?.totalBytes ?: entity.totalBytes).coerceAtLeast(entity.totalBytes)

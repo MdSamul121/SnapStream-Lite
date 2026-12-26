@@ -1,171 +1,276 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_canvas"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:background="@color/surface_1">
 
-    <!-- AB DM Header + Live Global Speed Pill -->
+    <!-- Main Column: Minimal AB DM PageHeader + Full-Screen Flat DownloadList -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Downloads"
-            android:textColor="@color/text_primary"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+        <!-- AB DM PageHeader -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@color/surface_1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="18dp">
 
-        <TextView
-            android:id="@+id/tv_global_speed"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_abdm_chip"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="5dp"
-            android:text="↓ 0 KB/s • Unlimited"
-            android:textColor="@color/accent_cyan"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@string/app_name"
+                android:src="@mipmap/ic_launcher" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="@string/app_name"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_global_speed"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/accent_cyan"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Full-Screen Clean Flat Download List -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_downloads"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="96dp" />
+
+            <TextView
+                android:id="@+id/tv_empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:alpha="0.7"
+                android:text="List is empty"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
-    <!-- AB DM Action Toolbar: Resume All / Pause All / Speed Limit / Batch -->
-    <HorizontalScrollView
+    <!-- AB Download Manager Iconic Floating Bottom Pill + Gradient '+' Button -->
+    <LinearLayout
+        android:id="@+id/layout_bottom_nav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:scrollbars="none">
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="16dp">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+        <!-- Floating Pill Bar -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_abdm_pill"
+            android:elevation="6dp">
 
-            <Button
-                android:id="@+id/btn_resume_all"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginEnd="6dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="▶ Resume All"
-                android:textColor="@color/emerald_audio"
-                android:textSize="11sp" />
+            <!-- Mode 1: Default AB DM Pill [ Menu | Search | Divider | Filter Status | Divider | Sort ] -->
+            <LinearLayout
+                android:id="@+id/layout_pill_default"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/btn_pause_all"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginEnd="6dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="⏸ Pause All"
-                android:textColor="@color/amber_4k"
-                android:textSize="11sp" />
+                <ImageButton
+                    android:id="@+id/btn_nav_menu"
+                    android:layout_width="50dp"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Menu"
+                    android:padding="15dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_abdm_menu" />
 
-            <Button
-                android:id="@+id/btn_speed_limit"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginEnd="6dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="⚡ Limit"
-                android:textColor="@color/accent_cyan"
-                android:textSize="11sp" />
+                <ImageButton
+                    android:id="@+id/btn_nav_search"
+                    android:layout_width="50dp"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Search"
+                    android:padding="15dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_abdm_search" />
 
-            <Button
-                android:id="@+id/btn_batch_add"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="+ Batch"
-                android:textColor="@color/primary_violet"
-                android:textSize="11sp" />
-        </LinearLayout>
-    </HorizontalScrollView>
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="28dp"
+                    android:background="#22E0E0E0" />
 
-    <!-- AB DM Search Box -->
-    <EditText
-        android:id="@+id/et_search_downloads"
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_abdm_chip"
-        android:hint="Search downloads..."
-        android:inputType="text"
-        android:maxLines="1"
-        android:paddingHorizontal="12dp"
-        android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_secondary"
-        android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/btn_nav_filter"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
+                    android:text="All ▾"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-    <!-- AB DM Category Tabs -->
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tab_filter"
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:layout_marginTop="8dp"
-        android:background="@color/surface_1"
-        app:tabIndicatorColor="@color/primary_blue"
-        app:tabMode="scrollable"
-        app:tabSelectedTextColor="@color/accent_cyan"
-        app:tabTextColor="@color/text_secondary">
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="28dp"
+                    android:background="#22E0E0E0" />
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="All" />
+                <ImageButton
+                    android:id="@+id/btn_nav_sort"
+                    android:layout_width="50dp"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Sort"
+                    android:padding="15dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_abdm_sort" />
+            </LinearLayout>
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Active" />
+            <!-- Mode 2: Inline Search Box (Exact AB DM SearchBox morph) -->
+            <LinearLayout
+                android:id="@+id/layout_pill_search"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Completed" />
+                <ImageView
+                    android:layout_width="46dp"
+                    android:layout_height="match_parent"
+                    android:alpha="0.6"
+                    android:contentDescription="Search"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_abdm_search" />
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Video" />
+                <EditText
+                    android:id="@+id/et_search_downloads"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:hint="Search"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:textSize="14sp" />
 
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Music" />
-    </com.google.android.material.tabs.TabLayout>
+                <ImageButton
+                    android:id="@+id/btn_search_close"
+                    android:layout_width="46dp"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Close Search"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_abdm_close" />
+            </LinearLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_downloads"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="10dp"
-        android:layout_weight="1" />
+            <!-- Mode 3: Multi-Select Action Bar -->
+            <LinearLayout
+                android:id="@+id/layout_pill_selection"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:visibility="gone">
 
-    <TextView
-        android:id="@+id/tv_empty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginVertical="32dp"
-        android:text="No downloads yet"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp"
-        android:visibility="gone" />
+                <ImageButton
+                    android:id="@+id/btn_sel_close"
+                    android:layout_width="38dp"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Exit Selection"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_abdm_close" />
 
-</LinearLayout>
+                <TextView
+                    android:id="@+id/tv_sel_count"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="1 selected"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btn_sel_resume"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Resume"
+                    android:textColor="@color/emerald_audio"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btn_sel_pause"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Pause"
+                    android:textColor="@color/amber_4k"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btn_sel_delete"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Delete"
+                    android:textColor="@color/error_red"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Iconic Floating Gradient '+' Add Button -->
+        <ImageButton
+            android:id="@+id/btn_nav_add"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_abdm_add_btn"
+            android:contentDescription="Add Download"
+            android:elevation="6dp"
+            android:padding="15dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_abdm_add" />
+    </LinearLayout>
+
+</FrameLayout>

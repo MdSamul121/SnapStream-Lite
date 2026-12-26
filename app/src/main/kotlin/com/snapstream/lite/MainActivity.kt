@@ -9,17 +9,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import com.snapstream.lite.data.remote.AppUpdateManager
 import com.snapstream.lite.databinding.ActivityMainBinding
 import com.snapstream.lite.ui.browser.BrowserFragment
 import com.snapstream.lite.ui.downloads.DownloadsFragment
 import com.snapstream.lite.ui.format.FormatBottomSheetDialog
-import com.snapstream.lite.ui.home.HomeFragment
 import com.snapstream.lite.ui.settings.SettingsFragment
 
 /**
- * Main entry point for SnapStream Lite.
- * Uses native Android XML views + ViewBinding for minimal RAM and APK footprint.
+ * Main entry point for SnapStream Lite — modeled 1:1 after AB Download Manager Android.
+ * Opens directly into the clean full-screen download list with floating bottom pill navigation.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -35,10 +35,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         requestNotificationPermissionIfNeeded()
-        setupBottomNavigation()
 
         if (savedInstanceState == null) {
-            switchToTab(R.id.nav_home)
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.fragment_container, DownloadsFragment(), TAG_HOME)
+                .commit()
         }
 
         if (intent?.getBooleanExtra("open_downloads", false) == true) {
@@ -59,41 +60,23 @@ class MainActivity : AppCompatActivity() {
         AppUpdateManager.checkInBackground(this, manual = false)
     }
 
-    private fun setupBottomNavigation() {
-        binding.bottomNav.setOnItemSelectedListener { item ->
-            switchToTab(item.itemId)
-            true
-        }
-    }
-
     fun switchToDownloads() {
-        binding.bottomNav.selectedItemId = R.id.nav_downloads
+        supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
     }
 
-    private fun switchToTab(itemId: Int) {
-        val tag = "tab_$itemId"
-        val fm = supportFragmentManager
-        val tx = fm.beginTransaction()
+    fun openBrowser() {
+        openSubScreen(BrowserFragment(), "browser")
+    }
 
-        fm.fragments.forEach { existing ->
-            if (existing.tag?.startsWith("tab_") == true && existing.tag != tag && !existing.isHidden) {
-                tx.hide(existing)
-            }
-        }
+    fun openSettings() {
+        openSubScreen(SettingsFragment(), "settings")
+    }
 
-        val target = fm.findFragmentByTag(tag)
-        if (target != null) {
-            tx.show(target)
-        } else {
-            val fragment: Fragment = when (itemId) {
-                R.id.nav_browser -> BrowserFragment()
-                R.id.nav_downloads -> DownloadsFragment()
-                R.id.nav_settings -> SettingsFragment()
-                else -> HomeFragment()
-            }
-            tx.add(R.id.fragment_container, fragment, tag)
-        }
-        tx.commit()
+    private fun openSubScreen(fragment: Fragment, name: String) {
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, fragment, name)
+            .addToBackStack(name)
+            .commit()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -114,5 +97,9 @@ class MainActivity : AppCompatActivity() {
             FormatBottomSheetDialog.newInstance(url)
                 .show(supportFragmentManager, "FormatBottomSheet")
         }
+    }
+
+    companion object {
+        private const val TAG_HOME = "abdm_home"
     }
 }
